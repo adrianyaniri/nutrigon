@@ -85,7 +85,10 @@ export function ProductModal({
   function handleAddToCart() {
     if (!product) return;
     const branchSlug = branch?.slug ?? "centro";
-    addProduct(branchSlug, product.id, quantity, isWeight ? selectedPortion : undefined);
+    addProduct(
+      branchSlug, product.id, quantity,
+      isWeight ? selectedPortion : undefined, product.name
+    );
 
     setIsAddedFeedback(true);
     setTimeout(() => {

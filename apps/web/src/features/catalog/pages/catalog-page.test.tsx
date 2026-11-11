@@ -112,6 +112,7 @@ describe("CatalogPage & Route-based Branching", () => {
     ).toBeInTheDocument();
     expect(captureAnalyticsEvent).toHaveBeenCalledWith("add_to_cart", {
       product_id: expect.any(String),
+      product_name: "Galletas de Arroz",
       quantity: 1,
     });
   });
@@ -140,6 +141,11 @@ describe("CatalogPage & Route-based Branching", () => {
     expect(
       await screen.findByRole("button", { name: "Mi pedido, 1 producto" })
     ).toBeInTheDocument();
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("add_to_cart", {
+      product_id: "p-almendras",
+      product_name: "Almendras Nonpareil",
+      quantity: 1,
+    });
   });
 
   it("opens the cart drawer when clicking the cart button in header", async () => {

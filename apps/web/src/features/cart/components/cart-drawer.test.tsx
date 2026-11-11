@@ -189,6 +189,10 @@ describe("CartDrawer", () => {
 
     // Add item
     fireEvent.click(screen.getByText("Add Almendras"));
+    expect(captureAnalyticsEvent).toHaveBeenLastCalledWith("add_to_cart", {
+      product_id: "p-almendras",
+      quantity: 1,
+    });
 
     // Item rendered
     expect(screen.getByText("Almendras Nonpareil")).toBeInTheDocument();
@@ -213,6 +217,11 @@ describe("CartDrawer", () => {
       name: "Aumentar cantidad de Almendras Nonpareil",
     });
     fireEvent.click(incrementBtn);
+    expect(captureAnalyticsEvent).toHaveBeenLastCalledWith("add_to_cart", {
+      product_id: "p-almendras",
+      product_name: "Almendras Nonpareil",
+      quantity: 1,
+    });
 
     // Quantity should be 2
     expect(screen.getByText("2")).toBeInTheDocument();

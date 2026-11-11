@@ -357,7 +357,7 @@ export function CartDrawer({ isOpen, onClose, branch, products }: CartDrawerProp
                               type="button"
                               onClick={() => {
                                 if (branch?.slug)
-                                  addProduct(branch.slug, product.id, 1, portion);
+                                  addProduct(branch.slug, product.id, 1, portion, product.name);
                               }}
                               aria-label={`Aumentar cantidad de ${product.name}`}
                               className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground active:scale-95 transition-all"

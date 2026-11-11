@@ -116,7 +116,8 @@ export function CatalogPage() {
 
   function handleAdd(product: CatalogProduct) {
     if (product.saleUnit === "WEIGHT" && !product.isCombo) handleSelectProduct(product);
-    else if (branchSlug) addProduct(branchSlug, product.id);
+    else if (branchSlug)
+      addProduct(branchSlug, product.id, undefined, undefined, product.name);
   }
 
   function handleSelectProduct(product: CatalogProduct) {

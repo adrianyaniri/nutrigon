@@ -113,8 +113,16 @@ describe("privacy-first analytics", () => {
       event: "product_viewed",
       properties: { product_name: { customerName: "Ana" } },
     }).properties).not.toHaveProperty("product_name");
+    expect(config.before_send({
+      event: "add_to_cart",
+      properties: { product_id: "p-1", product_name: "Almendras nonpareil", quantity: 2 },
+    }).properties).toMatchObject({ product_id: "p-1", product_name: "Almendras nonpareil", quantity: 2 });
+    expect(config.before_send({
+      event: "add_to_cart",
+      properties: { product_name: { customerName: "Ana" } },
+    }).properties).not.toHaveProperty("product_name");
     for (const eventName of [
-      "$pageview", "add_to_cart", "checkout_started", "whatsapp_checkout_clicked",
+      "$pageview", "checkout_started", "whatsapp_checkout_clicked",
     ]) {
       const properties = {
         product_id: "p-1",

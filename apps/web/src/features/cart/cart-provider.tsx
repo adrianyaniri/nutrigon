@@ -10,10 +10,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
     () => ({
       state,
       itemCount: countCartItems(state),
-      addProduct: (branchSlug, productId, quantity, portion) => {
+      addProduct: (branchSlug, productId, quantity, portion, productName) => {
         dispatch({ type: "add", branchSlug, productId, quantity, portion });
         captureAnalyticsEvent("add_to_cart", {
           product_id: productId,
+          ...(productName ? { product_name: productName } : {}),
           quantity: quantity ?? 1,
         });
       },

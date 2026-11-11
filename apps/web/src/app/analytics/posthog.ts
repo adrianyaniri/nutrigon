@@ -147,7 +147,7 @@ function initialize(): void {
           ...(typeof props.product_id === "string"
             ? { product_id: props.product_id }
             : {}),
-          ...(event.event === "product_viewed" && typeof props.product_name === "string"
+          ...((event.event === "product_viewed" || event.event === "add_to_cart") && typeof props.product_name === "string"
             ? { product_name: props.product_name }
             : {}),
           ...(typeof props.product_category === "string"

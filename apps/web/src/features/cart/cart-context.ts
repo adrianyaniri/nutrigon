@@ -8,7 +8,8 @@ export interface CartContextValue {
     branchSlug: string,
     productId: string,
     quantity?: number,
-    portion?: WeightPortion
+    portion?: WeightPortion,
+    productName?: string
   ) => void;
   decrementProduct: (productId: string, portion?: WeightPortion) => void;
   setProductQuantity: (productId: string, quantity: number, portion?: WeightPortion) => void;
