@@ -30,6 +30,7 @@ The frontend must be a production build (`VITE_APP_ENV=production` or Vite's pro
 | `add_to_cart` | Cart add action is dispatched (card, modal, or drawer increment) | `product_id`, `product_name` (public catalog name), `quantity` |
 | `checkout_started` | A non-empty cart drawer opens | `cart_items_count` |
 | `whatsapp_checkout_clicked` | Valid checkout opens WhatsApp | `cart_items_count` |
+| `catalog_search_completed` | Nonempty catalog search with successful settled results after 500 ms | `results_count` (nonnegative integer API total for the active filters) |
 
 No customer names, phone numbers, addresses, notes, cart message, or WhatsApp URL are event properties. Only the public product name is allowed on `product_viewed` and `add_to_cart`. Auto-captured clicks and automatic pageviews are disabled. The opt-in banner covers analytics **and** replay; admin routes are not instrumented. Replays use mask-all text and input settings, exclude body and header capture, and redact URL queries. Keep those defaults when changing the catalog.
 
@@ -42,6 +43,14 @@ Names are captured at viewing time; historical events without `product_name` are
 See [PostHog breakdowns](https://posthog.com/docs/product-analytics/trends/breakdowns).
 
 For most-added products, use the total count of `add_to_cart`, broken down by `product_name`. This counts add actions (including drawer increments), not unique carts, units sold, or completed orders. Legacy callers without a product name retain ID-only events; historical events are not backfilled.
+
+## Searches without recording text
+
+`catalog_search_completed` records only the result count and sanitized standard event metadata. It never includes the search text, a hash, customer data, or product properties. No search text is added to analytics storage. Existing catalog URL/query handling is unchanged; analytics URLs still strip query strings.
+
+The event waits for a successful first-page response and 500 ms without a changed search or unsettled query. Empty searches, loading states and errors are not counted. The total reflects active category/offer filters, not just the loaded page. Refetches, pagination and sorting do not count the same search again; changing or clearing the search and returning to it counts a new search. Searches in the initial URL count once when settled. Consent and public-route restrictions remain in force.
+
+After deployment and real ingestion, add total searches and searches with `results_count = 0` to the dashboard. Their ratio is the no-results rate; use a denominator-zero guard. This measures search attempts, not unique visitors, and deliberately cannot show which terms visitors searched. Verify in Live events that only `results_count` and sanitized standard metadata survive.
 
 ## Operational limits
 

@@ -4,13 +4,15 @@ import { envConfig } from "@/app/config/env";
 const CONSENT_KEY = "nutrigon:analytics-consent";
 type Consent = "accepted" | "rejected";
 type AnalyticsEvent =
-  "product_viewed" | "add_to_cart" | "checkout_started" | "whatsapp_checkout_clicked";
+  "product_viewed" | "add_to_cart" | "checkout_started" | "whatsapp_checkout_clicked" |
+  "catalog_search_completed";
 type EventProperties = {
   product_id?: string;
   product_name?: string;
   product_category?: string;
   quantity?: number;
   cart_items_count?: number;
+  results_count?: number;
 };
 
 let initialized = false;
@@ -135,9 +137,23 @@ function initialize(): void {
           "add_to_cart",
           "checkout_started",
           "whatsapp_checkout_clicked",
+          "catalog_search_completed",
         ]);
         if (!allowedEvents.has(event.event)) return null;
         const props = event.properties ?? {};
+        if (event.event === "catalog_search_completed") {
+          if (!Number.isSafeInteger(props.results_count) || Number(props.results_count) < 0)
+            return null;
+          event.properties = {
+            token: props.token,
+            distinct_id: props.distinct_id,
+            $session_id: props.$session_id,
+            $window_id: props.$window_id,
+            $current_url: sanitizeAnalyticsUrl(window.location.href),
+            results_count: props.results_count,
+          };
+          return event;
+        }
         event.properties = {
           token: props.token,
           distinct_id: props.distinct_id,

@@ -18,6 +18,7 @@ import { CategoryNav } from "../components/category-nav";
 import { ProductModal } from "../components/product-modal";
 import { ProductGrid } from "../components/product-grid";
 import { useCatalogFilters } from "../hooks/use-catalog-filters";
+import { useSearchAnalytics } from "../hooks/use-search-analytics";
 import { useBranchCatalogPages, useBranches } from "../hooks/use-catalog-queries";
 import {
   buildCategoryOptions,
@@ -65,6 +66,11 @@ export function CatalogPage() {
   );
   const pages = catalogQuery.data?.pages ?? EMPTY_PAGES;
   const catalog = pages[0];
+  useSearchAnalytics(
+    isValidBranch ? branchSlug : undefined,
+    filters.search,
+    catalogQuery.isSuccess && !catalogQuery.isFetching ? catalog?.total : undefined
+  );
   const products = useMemo(() => uniqueProducts(pages), [pages]);
   const { state: cartState, itemCount, addProduct } = useCart();
 

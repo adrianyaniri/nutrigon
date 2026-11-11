@@ -43,6 +43,7 @@ describe("privacy-first analytics", () => {
     expect(getAnalyticsConsent()).toBeNull();
     trackPageView("/catalogo/centro?search=private");
     captureAnalyticsEvent("product_viewed", { product_id: "p-1" });
+    captureAnalyticsEvent("catalog_search_completed", { results_count: 0 });
     expect(sdk.init).not.toHaveBeenCalled();
     expect(sdk.capture).not.toHaveBeenCalled();
   });
@@ -109,6 +110,21 @@ describe("privacy-first analytics", () => {
     });
     expect(event.properties).not.toHaveProperty("customerName");
     expect(event.properties.$current_url).not.toContain("name=Ana");
+    const search = config.before_send({
+      event: "catalog_search_completed",
+      properties: {
+        results_count: 0, search: "private@example.test", query: "private",
+        product_id: "private", product_name: "private", quantity: 1,
+      },
+    });
+    expect(search).not.toBeNull();
+    expect(Object.keys(search.properties).sort()).toEqual([
+      "$current_url", "$session_id", "$window_id", "distinct_id", "results_count", "token",
+    ].sort());
+    expect(search.properties.results_count).toBe(0);
+    for (const results_count of [-1, 0.5, "0", NaN, Infinity, undefined]) {
+      expect(config.before_send({ event: "catalog_search_completed", properties: { results_count } })).toBeNull();
+    }
     expect(config.before_send({
       event: "product_viewed",
       properties: { product_name: { customerName: "Ana" } },
@@ -165,5 +181,18 @@ describe("privacy-first analytics", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     trackPageView("/catalogo/sur");
     expect(sdk.capture).toHaveBeenCalledTimes(3);
+    window.history.replaceState({}, "", "/catalogo/centro?q=private%40example.test");
+    expect(config.before_send({
+      event: "catalog_search_completed", properties: { results_count: 4 },
+    }).properties.$current_url).toBe(`${window.location.origin}/catalogo/centro`);
+    window.history.replaceState({}, "", "/admin");
+    sdk.capture.mockClear();
+    captureAnalyticsEvent("catalog_search_completed", { results_count: 0 });
+    expect(sdk.capture).not.toHaveBeenCalled();
+    expect(config.before_send({ event: "catalog_search_completed", properties: { results_count: 0 } })).toBeNull();
+    window.history.replaceState({}, "", "/");
+    rejectAnalytics();
+    captureAnalyticsEvent("catalog_search_completed", { results_count: 0 });
+    expect(sdk.capture).not.toHaveBeenCalled();
   });
 });
