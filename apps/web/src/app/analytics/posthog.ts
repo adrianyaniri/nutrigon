@@ -7,6 +7,7 @@ type AnalyticsEvent =
   "product_viewed" | "add_to_cart" | "checkout_started" | "whatsapp_checkout_clicked";
 type EventProperties = {
   product_id?: string;
+  product_name?: string;
   product_category?: string;
   quantity?: number;
   cart_items_count?: number;
@@ -145,6 +146,9 @@ function initialize(): void {
           $current_url: sanitizeAnalyticsUrl(window.location.href),
           ...(typeof props.product_id === "string"
             ? { product_id: props.product_id }
+            : {}),
+          ...(event.event === "product_viewed" && typeof props.product_name === "string"
+            ? { product_name: props.product_name }
             : {}),
           ...(typeof props.product_category === "string"
             ? { product_category: props.product_category }

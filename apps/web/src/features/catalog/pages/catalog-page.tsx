@@ -123,6 +123,7 @@ export function CatalogPage() {
     setSelectedProduct(product);
     captureAnalyticsEvent("product_viewed", {
       product_id: product.id,
+      product_name: product.name,
       ...(product.categoryId ? { product_category: product.categoryId } : {}),
     });
   }

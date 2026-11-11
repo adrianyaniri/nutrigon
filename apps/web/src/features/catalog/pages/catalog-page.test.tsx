@@ -174,6 +174,7 @@ describe("CatalogPage & Route-based Branching", () => {
     ).toBeInTheDocument();
     expect(captureAnalyticsEvent).toHaveBeenCalledWith("product_viewed", {
       product_id: expect.any(String),
+      product_name: "Almendras Nonpareil",
       product_category: expect.any(String),
     });
   });

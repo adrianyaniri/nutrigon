@@ -26,12 +26,20 @@ The frontend must be a production build (`VITE_APP_ENV=production` or Vite's pro
 | Event | Trigger | Properties |
 | --- | --- | --- |
 | `$pageview` | Initial public route and pathname changes after consent | Sanitized `$current_url` |
-| `product_viewed` | Product detail modal opens from a customer action | `product_id`, `product_category` (existing category ID) |
+| `product_viewed` | Product detail modal opens from a customer action | `product_id`, `product_name` (public catalog name), `product_category` (existing category ID) |
 | `add_to_cart` | Cart add action is dispatched | `product_id`, `quantity` |
 | `checkout_started` | A non-empty cart drawer opens | `cart_items_count` |
 | `whatsapp_checkout_clicked` | Valid checkout opens WhatsApp | `cart_items_count` |
 
-No names, phone numbers, addresses, notes, cart message, or WhatsApp URL are event properties. Auto-captured clicks and automatic pageviews are disabled. The opt-in banner covers analytics **and** replay; admin routes are not instrumented. Replays use mask-all text and input settings, exclude body and header capture, and redact URL queries. Keep those defaults when changing the catalog.
+No customer names, phone numbers, addresses, notes, cart message, or WhatsApp URL are event properties. Only the public product name is allowed on `product_viewed`. Auto-captured clicks and automatic pageviews are disabled. The opt-in banner covers analytics **and** replay; admin routes are not instrumented. Replays use mask-all text and input settings, exclude body and header capture, and redact URL queries. Keep those defaults when changing the catalog.
+
+## Product names in dashboards
+
+After deploying the frontend, open a product with analytics consent and confirm that its `product_viewed` event includes `product_name` in Live events. Edit the dashboard's most-viewed-products Trends insight, keep the `product_viewed` event count, and replace the `product_id` breakdown with the event property `product_name`. Save the insight.
+
+Names are captured at viewing time; historical events without `product_name` are not backfilled. Filter for events where `product_name` is set to exclude those older events. The ID remains available for distinguishing products that share a name; a name-only breakdown merges them, and renaming a product creates a separate name group.
+
+See [PostHog breakdowns](https://posthog.com/docs/product-analytics/trends/breakdowns).
 
 ## Operational limits
 

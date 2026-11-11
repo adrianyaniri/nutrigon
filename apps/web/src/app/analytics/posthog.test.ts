@@ -98,12 +98,35 @@ describe("privacy-first analytics", () => {
       event: "product_viewed",
       properties: {
         product_id: "p-1",
+        product_name: "Almendras nonpareil",
         customerName: "Ana",
         $current_url: "https://example.com/?name=Ana",
       },
     });
+    expect(event.properties).toMatchObject({
+      product_id: "p-1",
+      product_name: "Almendras nonpareil",
+    });
     expect(event.properties).not.toHaveProperty("customerName");
     expect(event.properties.$current_url).not.toContain("name=Ana");
+    expect(config.before_send({
+      event: "product_viewed",
+      properties: { product_name: { customerName: "Ana" } },
+    }).properties).not.toHaveProperty("product_name");
+    for (const eventName of [
+      "$pageview", "add_to_cart", "checkout_started", "whatsapp_checkout_clicked",
+    ]) {
+      const properties = {
+        product_id: "p-1",
+        product_category: "c-1",
+        quantity: 2,
+        cart_items_count: 1,
+      };
+      expect(config.before_send({
+        event: eventName,
+        properties: { ...properties, product_name: "Almendras nonpareil", customerName: "Ana" },
+      }).properties).toEqual(config.before_send({ event: eventName, properties }).properties);
+    }
     const snapshot = config.before_send({
       event: "$snapshot",
       properties: {
