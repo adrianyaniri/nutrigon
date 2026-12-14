@@ -24,6 +24,7 @@ export interface BranchProductRowProps {
   onSavePrice: (item: BranchProductAdminItem) => void;
   onToggleAvailability: (item: BranchProductAdminItem) => void;
   onToggleFeatured: (item: BranchProductAdminItem) => void;
+  onToggleOutOfStock?: (item: BranchProductAdminItem) => void;
   onOpenOfferModal: (item: BranchProductAdminItem) => void;
 }
 
@@ -38,6 +39,7 @@ export const BranchProductRow = memo(function BranchProductRow({
   onSavePrice,
   onToggleAvailability,
   onToggleFeatured,
+  onToggleOutOfStock,
   onOpenOfferModal,
 }: BranchProductRowProps) {
   const reference = getPriceReferenceGrams(item);
@@ -127,6 +129,13 @@ export const BranchProductRow = memo(function BranchProductRow({
                   aria-hidden="true"
                 />
                 <span>Destacado</span>
+              </span>
+            )}
+
+            {item.isOutOfStock && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 border border-rose-500/30 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-rose-300 shrink-0">
+                <span className="size-1.5 rounded-full bg-rose-400" />
+                <span>Sin stock</span>
               </span>
             )}
           </div>
@@ -327,6 +336,34 @@ export const BranchProductRow = memo(function BranchProductRow({
               >
                 <Tag className="size-4" aria-hidden="true" />
               </button>
+
+              {onToggleOutOfStock && (
+                <button
+                  type="button"
+                  onClick={() => onToggleOutOfStock(item)}
+                  disabled={!isConfigured || isSaving}
+                  aria-label={
+                    item.isOutOfStock
+                      ? `Marcar con stock ${item.name}`
+                      : `Marcar sin stock ${item.name}`
+                  }
+                  title={
+                    isConfigured
+                      ? item.isOutOfStock
+                        ? "Marcar como disponible con stock en esta sucursal"
+                        : "Marcar como sin stock (se muestra con cartel en el catálogo)"
+                      : "Guardá primero un precio base para gestionar el stock"
+                  }
+                  className={cn(
+                    "h-11 min-h-[44px] inline-flex items-center justify-center rounded-xl border px-3.5 text-xs font-semibold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shrink-0 focus-visible:ring-2 focus-visible:ring-brand-gold focus-visible:outline-none",
+                    item.isOutOfStock
+                      ? "border-rose-500/40 bg-rose-500/15 text-rose-300 hover:bg-rose-500/25"
+                      : "border-outline bg-surface text-foreground/80 hover:border-rose-500/40 hover:text-rose-300"
+                  )}
+                >
+                  {item.isOutOfStock ? "Reponer" : "Sin stock"}
+                </button>
+              )}
 
               <button
                 type="button"

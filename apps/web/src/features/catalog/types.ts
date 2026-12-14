@@ -52,6 +52,7 @@ export interface CatalogProduct {
   promotionalPrice: number | null;
   weightOffers?: WeightOffer[];
   isFeatured?: boolean;
+  isOutOfStock?: boolean;
   isCombo?: boolean;
   comboItems?: ComboItemSummary[];
 }

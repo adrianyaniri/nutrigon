@@ -137,4 +137,25 @@ describe("ProductCard", () => {
       screen.getByRole("button", { name: "Galletas de Arroz agregado al pedido" })
     ).toBeInTheDocument();
   });
+
+  it("shows 'Sin stock' badge and blocks adding to cart when out of stock", () => {
+    const onAdd = vi.fn();
+    const onSelect = vi.fn();
+    render(
+      <ProductCard
+        product={{ ...base, isOutOfStock: true }}
+        onAdd={onAdd}
+        onSelect={onSelect}
+      />
+    );
+
+    expect(screen.getByText("Sin stock")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Elegir gramos|Agregar/i })
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("heading", { name: "Almendras nonpareil" }));
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(onAdd).not.toHaveBeenCalled();
+  });
 });

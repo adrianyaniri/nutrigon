@@ -53,4 +53,20 @@ describe('published category counts', () => {
     expect(statement.text).not.toMatch(/\blimit\b|\boffset\b|\bilike\b/i);
     expect(params).toEqual(['branch-1', true, true, true]);
   });
+
+  it('orders published catalog with out-of-stock products at the end', async () => {
+    const query = vi
+      .fn()
+      .mockResolvedValueOnce({ rows: [['0']] })
+      .mockResolvedValueOnce({ rows: [] });
+    const db = drizzle({ client: { query } as never, schema });
+    const repository = new BranchProductsRepository(db);
+
+    await repository.findPublished('branch-1', {});
+
+    const [itemsStatement] = query.mock.calls[1]!;
+    expect(itemsStatement.text).toContain(
+      'order by "branch_products"."is_out_of_stock" asc',
+    );
+  });
 });

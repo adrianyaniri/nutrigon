@@ -22,6 +22,7 @@ export interface BranchProductAdminItem extends WeightConfiguration {
   isOnSale: boolean;
   isAvailable: boolean;
   isFeatured: boolean;
+  isOutOfStock?: boolean;
 }
 
 export interface PaginatedBranchProducts {
@@ -55,6 +56,7 @@ export interface UpsertBranchProductInput {
   isOnSale?: boolean;
   promotionalPrice?: number | null;
   isFeatured?: boolean;
+  isOutOfStock?: boolean;
 }
 
 export interface UpdateBranchOfferInput {
@@ -72,6 +74,7 @@ export interface BranchProductRecord {
   isOnSale: boolean;
   isAvailable: boolean;
   isFeatured: boolean;
+  isOutOfStock?: boolean;
 }
 
 export interface BranchPricingRepository {

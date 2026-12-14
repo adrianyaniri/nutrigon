@@ -462,4 +462,48 @@ describe("AdminProductsPage (Branch Pricing & Offers)", () => {
     fireEvent.change(priceInput, { target: { value: "17200,50" } });
     expect(priceInput.value).toBe("17200.50");
   });
+
+  it("toggles out-of-stock status while preserving price, availability, and featured", async () => {
+    const item: BranchProductAdminItem = {
+      ...baseItem,
+      price: 14500,
+      isAvailable: true,
+      isFeatured: true,
+      isOutOfStock: false,
+    };
+    vi.spyOn(branchPricingRepository, "listProducts").mockResolvedValue({
+      items: [item],
+      total: 1,
+      page: 1,
+      limit: 20,
+      totalPages: 1,
+    });
+    const save = vi.spyOn(branchPricingRepository, "upsertProduct").mockResolvedValue({
+      id: "bp",
+      branchId: "b-centro",
+      productId: item.productId,
+      price: 14500,
+      promotionalPrice: null,
+      isOnSale: false,
+      isAvailable: true,
+      isFeatured: true,
+      isOutOfStock: true,
+    });
+
+    renderAdminProductsPage();
+
+    const stockBtn = await screen.findByRole("button", {
+      name: /Marcar sin stock Almendras Nonpareil/i,
+    });
+    fireEvent.click(stockBtn);
+
+    await waitFor(() => {
+      expect(save).toHaveBeenCalledWith("b-centro", item.productId, "mock-jwt-token-origone", {
+        price: 14500,
+        isAvailable: true,
+        isFeatured: true,
+        isOutOfStock: true,
+      });
+    });
+  });
 });

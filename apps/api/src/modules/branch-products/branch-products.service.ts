@@ -93,6 +93,7 @@ export class BranchProductsService {
         isOnSale: row.isOnSale ?? false,
         isAvailable: row.isAvailable ?? false,
         isFeatured: row.isFeatured ?? false,
+        isOutOfStock: row.isOutOfStock ?? false,
       };
     });
 
@@ -120,6 +121,7 @@ export class BranchProductsService {
     isOnSale: boolean;
     isAvailable: boolean;
     isFeatured: boolean;
+    isOutOfStock?: boolean;
     createdAt: Date;
     updatedAt: Date;
   }): BranchProduct {
@@ -135,6 +137,7 @@ export class BranchProductsService {
       isOnSale: entity.isOnSale,
       isAvailable: entity.isAvailable,
       isFeatured: entity.isFeatured,
+      isOutOfStock: entity.isOutOfStock ?? false,
       createdAt: entity.createdAt.toISOString(),
       updatedAt: entity.updatedAt.toISOString(),
     };
@@ -155,6 +158,7 @@ export class BranchProductsService {
     weightOffers?: { weightGrams: number; promotionalPrice: string }[];
     isOnSale: boolean;
     isFeatured: boolean;
+    isOutOfStock?: boolean;
     imageUrls: string[] | null;
   }): BranchCatalogItem {
     return {
@@ -176,6 +180,7 @@ export class BranchProductsService {
       })),
       isOnSale: row.isOnSale,
       isFeatured: row.isFeatured,
+      isOutOfStock: row.isOutOfStock ?? false,
       priceUnitLabel: row.saleUnit === SaleUnit.WEIGHT ? 'kg' : 'unidad',
       imageUrls: row.imageUrls ?? [],
     };
@@ -250,6 +255,9 @@ export class BranchProductsService {
         isOnSale,
         isAvailable: dto.isAvailable ?? false,
         ...(dto.isFeatured !== undefined ? { isFeatured: dto.isFeatured } : {}),
+        ...(dto.isOutOfStock !== undefined
+          ? { isOutOfStock: dto.isOutOfStock }
+          : {}),
       },
     );
 

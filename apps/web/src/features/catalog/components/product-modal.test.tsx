@@ -219,4 +219,25 @@ describe("ProductModal", () => {
     fireEvent.click(closeBtn);
     expect(onClose).toHaveBeenCalled();
   });
+
+  it("shows 'Sin stock' and disables adding to cart when product is out of stock", () => {
+    render(
+      <CartProvider>
+        <ProductModal
+          isOpen={true}
+          onClose={() => {}}
+          product={{ ...mockWeightProduct, isOutOfStock: true }}
+          branch={mockBranch}
+          categories={mockCategories}
+        />
+      </CartProvider>
+    );
+
+    expect(screen.getAllByText("Sin stock").length).toBeGreaterThan(0);
+    const addButton = screen.getByRole("button", { name: /Sin stock/i });
+    expect(addButton).toBeDisabled();
+    expect(
+      screen.queryByRole("button", { name: /Agregar al Pedido/i })
+    ).not.toBeInTheDocument();
+  });
 });

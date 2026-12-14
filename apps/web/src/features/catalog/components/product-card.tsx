@@ -46,6 +46,7 @@ export function ProductCard({ product, onAdd, onSelect }: ProductCardProps) {
   const [isAddedFeedback, setIsAddedFeedback] = useState(false);
   const onSale = isOnSale(product);
   const isClickable = Boolean(onSelect);
+  const isOutOfStock = Boolean(product.isOutOfStock);
   const isWeight = product.saleUnit === "WEIGHT" && !product.isCombo;
   const effectivePrice = getEffectivePrice(product);
   const defaultPortion = isWeight ? getDefaultPortion(product) : null;
@@ -78,8 +79,15 @@ export function ProductCard({ product, onAdd, onSelect }: ProductCardProps) {
   const cardBody = (
     <>
       <div className="relative">
-        <ProductImage src={product.imageUrl} alt={product.name} />
+        <div className={cn(isOutOfStock && "opacity-60")}>
+          <ProductImage src={product.imageUrl} alt={product.name} />
+        </div>
         <div className="absolute left-2.5 top-2.5 flex flex-col items-start gap-1">
+          {isOutOfStock && (
+            <Badge variant="outOfStock" className="shadow-sm">
+              Sin stock
+            </Badge>
+          )}
           {product.isCombo ? (
             <Badge variant="sale" className="shadow-sm">
               Combo
@@ -158,6 +166,7 @@ export function ProductCard({ product, onAdd, onSelect }: ProductCardProps) {
         </div>
 
         {onAdd &&
+          !isOutOfStock &&
           (isWeight ? (
             <button
               type="button"

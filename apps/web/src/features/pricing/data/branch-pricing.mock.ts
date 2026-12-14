@@ -174,6 +174,10 @@ export function createInMemoryBranchPricingRepository(
 
       const nextIsFeatured =
         input.isFeatured !== undefined ? input.isFeatured : (current.isFeatured ?? false);
+      const nextIsOutOfStock =
+        input.isOutOfStock !== undefined
+          ? input.isOutOfStock
+          : (current.isOutOfStock ?? false);
 
       const updated: BranchProductAdminItem = {
         ...current,
@@ -183,6 +187,7 @@ export function createInMemoryBranchPricingRepository(
         isOnSale: nextIsOnSale,
         promotionalPrice: nextPromo,
         isFeatured: nextIsFeatured,
+        isOutOfStock: nextIsOutOfStock,
       };
       items[idx] = updated;
 
@@ -195,6 +200,7 @@ export function createInMemoryBranchPricingRepository(
         isOnSale: updated.isOnSale,
         isAvailable: updated.isAvailable,
         isFeatured: updated.isFeatured,
+        isOutOfStock: updated.isOutOfStock ?? false,
       };
     },
 

@@ -33,6 +33,7 @@ export interface BranchProductAdminRow {
   isOnSale: boolean | null;
   isAvailable: boolean | null;
   isFeatured: boolean | null;
+  isOutOfStock?: boolean | null;
 }
 
 export interface BranchCatalogRow {
@@ -50,6 +51,7 @@ export interface BranchCatalogRow {
   weightOffers?: BranchWeightOfferRow[];
   isOnSale: boolean;
   isFeatured: boolean;
+  isOutOfStock?: boolean;
   imageUrls: string[];
 }
 
@@ -59,6 +61,7 @@ export interface UpsertBranchProductData {
   isOnSale: boolean;
   isAvailable: boolean;
   isFeatured?: boolean;
+  isOutOfStock?: boolean;
 }
 
 export interface UpdateBranchOfferData {

@@ -71,6 +71,7 @@ export function ProductModal({
 
   if (!isOpen || !product) return null;
 
+  const isOutOfStock = Boolean(product.isOutOfStock);
   const isWeight = product.saleUnit === "WEIGHT" && !product.isCombo;
   const baseEffectivePrice = getEffectivePrice(product);
   const unitCalculatedPrice = isWeight
@@ -83,7 +84,7 @@ export function ProductModal({
   const totalPrice = multiplyPrice(unitCalculatedPrice, quantity);
 
   function handleAddToCart() {
-    if (!product) return;
+    if (!product || product.isOutOfStock) return;
     const branchSlug = branch?.slug ?? "centro";
     addProduct(
       branchSlug, product.id, quantity,
@@ -139,10 +140,19 @@ export function ProductModal({
           <div className="md:col-span-5 relative bg-brand-surface/40 border-b md:border-b-0 md:border-r border-border p-5 sm:p-6 flex flex-col justify-between gap-4">
             <div className="space-y-4">
               <div className="relative aspect-square sm:aspect-4/3 md:aspect-square w-full rounded-2xl overflow-hidden bg-brand-surface border border-border shadow-sm">
-                <ProductImage src={product.imageUrl} alt={product.name} />
-                <div className="absolute top-3 left-3 flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-card/85 backdrop-blur-md border border-border text-[11px] font-medium text-foreground shadow-xs">
-                  <Store className="size-3.5 text-primary" />
-                  <span>Sucursal {branch?.name ?? "Nutrigon"}</span>
+                <div className={cn("h-full w-full", isOutOfStock && "opacity-60")}>
+                  <ProductImage src={product.imageUrl} alt={product.name} />
+                </div>
+                <div className="absolute top-3 left-3 flex flex-col items-start gap-1.5">
+                  <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-card/85 backdrop-blur-md border border-border text-[11px] font-medium text-foreground shadow-xs">
+                    <Store className="size-3.5 text-primary" />
+                    <span>Sucursal {branch?.name ?? "Nutrigon"}</span>
+                  </div>
+                  {isOutOfStock && (
+                    <span className="inline-flex items-center rounded-full border border-rose-500/40 bg-rose-950/90 px-2.5 py-1 text-[11px] font-semibold text-rose-200 shadow-xs">
+                      Sin stock
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -404,28 +414,38 @@ export function ProductModal({
 
             {/* Bottom Add Action & Total */}
             <div className="pt-4 border-t border-border space-y-2.5">
-              <Button
-                type="button"
-                onClick={handleAddToCart}
-                className={cn(
-                  "w-full min-h-[48px] rounded-xl font-headline font-bold text-sm sm:text-base tracking-wide flex items-center justify-center gap-2.5 shadow-lg shadow-brand-gold/15 active:scale-[0.99] transition-all",
-                  isAddedFeedback
-                    ? "bg-status-success text-white hover:bg-status-success/90"
-                    : "bg-primary text-primary-foreground hover:bg-brand-gold-hover"
-                )}
-              >
-                {isAddedFeedback ? (
-                  <>
-                    <Check className="size-5" />
-                    <span>✓ ¡Agregado al pedido!</span>
-                  </>
-                ) : (
-                  <>
-                    <ShoppingBag className="size-5" />
-                    <span>Agregar al Pedido · {formatPrice(totalPrice)}</span>
-                  </>
-                )}
-              </Button>
+              {isOutOfStock ? (
+                <Button
+                  type="button"
+                  disabled
+                  className="w-full min-h-[48px] rounded-xl font-headline font-bold text-sm sm:text-base tracking-wide bg-muted text-muted-foreground cursor-not-allowed"
+                >
+                  Sin stock
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  onClick={handleAddToCart}
+                  className={cn(
+                    "w-full min-h-[48px] rounded-xl font-headline font-bold text-sm sm:text-base tracking-wide flex items-center justify-center gap-2.5 shadow-lg shadow-brand-gold/15 active:scale-[0.99] transition-all",
+                    isAddedFeedback
+                      ? "bg-status-success text-white hover:bg-status-success/90"
+                      : "bg-primary text-primary-foreground hover:bg-brand-gold-hover"
+                  )}
+                >
+                  {isAddedFeedback ? (
+                    <>
+                      <Check className="size-5" />
+                      <span>✓ ¡Agregado al pedido!</span>
+                    </>
+                  ) : (
+                    <>
+                      <ShoppingBag className="size-5" />
+                      <span>Agregar al Pedido · {formatPrice(totalPrice)}</span>
+                    </>
+                  )}
+                </Button>
+              )}
 
               <div className="flex items-center justify-center gap-1.5 text-center text-muted-foreground text-[11px]">
                 <ShieldCheck className="size-3.5 text-primary shrink-0" />
