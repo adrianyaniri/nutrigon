@@ -11,8 +11,10 @@ const faroInstance = vi.hoisted(() => ({
 }));
 
 const sdk = vi.hoisted(() => ({
-  initializeFaro: vi.fn(() => faroInstance),
-  getWebInstrumentations: vi.fn(() => [{ name: "mock-web-instrumentation" }]),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  initializeFaro: vi.fn((_config?: any) => faroInstance),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  getWebInstrumentations: vi.fn((_opts?: any) => [{ name: "mock-web-instrumentation" }]),
 }));
 
 vi.mock("@grafana/faro-web-sdk", () => sdk);
@@ -99,6 +101,8 @@ describe("privacy-first Grafana Faro analytics", () => {
     });
 
     const config = sdk.initializeFaro.mock.calls[0]?.[0];
+    expect(config).toBeDefined();
+    if (!config) throw new Error("Expected Faro config");
     expect(config).toMatchObject({
       url: "https://faro-collector-prod-sa-east-1.grafana.net/collect/test-app-key",
       paused: false,
