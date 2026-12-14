@@ -17,6 +17,7 @@ export const branchProducts = pgTable(
     isOnSale: boolean('is_on_sale').notNull().default(false),
     isAvailable: boolean('is_available').notNull().default(false),
     isFeatured: boolean('is_featured').notNull().default(false),
+    isOutOfStock: boolean('is_out_of_stock').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

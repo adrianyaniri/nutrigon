@@ -14,6 +14,7 @@ export const branchProductSchema = z
     isOnSale: z.boolean(),
     isAvailable: z.boolean(),
     isFeatured: z.boolean().default(false),
+    isOutOfStock: z.boolean().default(false),
     createdAt: z.string().datetime(),
     updatedAt: z.string().datetime(),
   })
@@ -32,6 +33,7 @@ export const upsertBranchProductSchema = z
     isOnSale: z.boolean().default(false).optional(),
     isAvailable: z.boolean().default(false),
     isFeatured: z.boolean().default(false).optional(),
+    isOutOfStock: z.boolean().optional(),
   })
   .strict()
   .refine(
@@ -172,6 +174,7 @@ export const branchProductAdminItemSchema = z
     isOnSale: z.boolean(),
     isAvailable: z.boolean(),
     isFeatured: z.boolean().default(false),
+    isOutOfStock: z.boolean().default(false),
   })
   .strict();
 
@@ -191,6 +194,7 @@ export const branchCatalogItemSchema = z
     weightOffers: z.array(branchWeightOfferSchema).default([]),
     isOnSale: z.boolean(),
     isFeatured: z.boolean().default(false),
+    isOutOfStock: z.boolean().default(false),
     priceUnitLabel: z.string(),
     imageUrls: z.array(z.string()),
   })

@@ -1,7 +1,7 @@
 import type { HTMLAttributes } from "react";
 import { cn } from "@/lib/utils/cn";
 
-type BadgeVariant = "sale" | "neutral" | "featured";
+type BadgeVariant = "sale" | "neutral" | "featured" | "outOfStock";
 
 interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
   variant?: BadgeVariant;
@@ -11,6 +11,7 @@ const VARIANT_CLASSES: Record<BadgeVariant, string> = {
   sale: "bg-primary text-primary-foreground",
   neutral: "bg-secondary text-secondary-foreground",
   featured: "bg-brand-gold text-brand-dark font-bold",
+  outOfStock: "bg-rose-950/90 text-rose-200 border border-rose-500/40",
 };
 
 export function Badge({ variant = "neutral", className, ...props }: BadgeProps) {

@@ -43,6 +43,13 @@
       "when": 1793151575141,
       "tag": "0005_light_jigsaw",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797250581923,
+      "tag": "0006_bored_kinsey_walden",
+      "breakpoints": true
     }
   ]
 }

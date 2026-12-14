@@ -152,7 +152,8 @@ Relación entre un producto y una sucursal. Debe contener, como mínimo:
 - `branch_id`
 - `product_id`
 - precio de esa sucursal
-- estado de publicación/activación
+- estado de publicación/activación (`is_available`)
+- indicador manual de falta temporal de stock (`is_out_of_stock`, por defecto `false`): cuando un producto publicado se marca sin stock, permanece visible en el catálogo público al final del listado con cartel "Sin stock" y sin permitir agregarlo al carrito.
 
 Debe existir una restricción única sobre `(branch_id, product_id)` para evitar más de una configuración del mismo producto para la misma sucursal.
 

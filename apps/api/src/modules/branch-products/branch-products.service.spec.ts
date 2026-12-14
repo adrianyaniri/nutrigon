@@ -119,6 +119,7 @@ class FakeBranchProductsRepository implements IBranchProductsRepository {
       isOnSale: data.isOnSale,
       isAvailable: data.isAvailable,
       isFeatured: data.isFeatured ?? false,
+      isOutOfStock: data.isOutOfStock ?? false,
       createdAt: new Date('2026-01-01T00:00:00.000Z'),
       updatedAt: new Date('2026-01-02T00:00:00.000Z'),
     };
@@ -214,6 +215,7 @@ describe('BranchProductsService', () => {
             promotionalPrice: null,
             isOnSale: false,
             isAvailable: true,
+            isOutOfStock: true,
           },
           {
             ...base,
@@ -251,6 +253,7 @@ describe('BranchProductsService', () => {
       expect(result.items[2]!.price).toBeNull();
       expect(result.items[2]!.isAvailable).toBe(false);
       expect(result.items[2]!.isOnSale).toBe(false);
+      expect(result.items.map((i) => i.isOutOfStock)).toEqual([true, false, false]);
       expect(result.total).toBe(3);
     });
 
@@ -358,6 +361,22 @@ describe('BranchProductsService', () => {
       });
       expect(repo.lastUpsert!.data.promotionalPrice).toBeNull();
       expect(repo.lastUpsert!.data.isOnSale).toBe(false);
+    });
+
+    it('persists the out-of-stock flag only when it is sent', async () => {
+      const result = await service.upsert(BRANCH_ID, PRODUCT_ID, {
+        price: 5000,
+        isAvailable: true,
+        isOutOfStock: true,
+      });
+      expect(repo.lastUpsert!.data.isOutOfStock).toBe(true);
+      expect(result.isOutOfStock).toBe(true);
+
+      await service.upsert(BRANCH_ID, PRODUCT_ID, {
+        price: 5000,
+        isAvailable: true,
+      });
+      expect(repo.lastUpsert!.data).not.toHaveProperty('isOutOfStock');
     });
   });
 
@@ -649,6 +668,31 @@ describe('BranchProductsService', () => {
 
       const result = await service.getPublicCatalog('centro', {});
       expect(result.items[0]!.isFeatured).toBe(true);
+    });
+
+    it('exposes the out-of-stock flag in the public catalog, defaulting to in stock', async () => {
+      const base = {
+        description: null,
+        categoryId: CATEGORY_ID,
+        categoryName: 'Frutos secos',
+        saleUnit: SaleUnit.UNIT,
+        price: '800.00',
+        promotionalPrice: null,
+        isOnSale: false,
+        isFeatured: false,
+        imageUrls: [],
+      };
+      repo.catalogPage = {
+        ...emptyPage(),
+        items: [
+          { ...base, id: 'in-stock', name: 'Barra' },
+          { ...base, id: 'out', name: 'Pasta de maní', isOutOfStock: true },
+        ],
+        total: 2,
+      };
+
+      const result = await service.getPublicCatalog('centro', {});
+      expect(result.items.map((item) => item.isOutOfStock)).toEqual([false, true]);
     });
   });
 });

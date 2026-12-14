@@ -146,6 +146,7 @@ export class BranchProductsRepository implements IBranchProductsRepository {
         isOnSale: schema.branchProducts.isOnSale,
         isAvailable: schema.branchProducts.isAvailable,
         isFeatured: schema.branchProducts.isFeatured,
+        isOutOfStock: schema.branchProducts.isOutOfStock,
       })
       .from(schema.products)
       .innerJoin(
@@ -236,6 +237,7 @@ export class BranchProductsRepository implements IBranchProductsRepository {
           isOnSale: data.isOnSale,
           isAvailable: data.isAvailable,
           isFeatured: data.isFeatured ?? false,
+          isOutOfStock: data.isOutOfStock ?? false,
         })
         .onConflictDoUpdate({
           target: [
@@ -249,6 +251,9 @@ export class BranchProductsRepository implements IBranchProductsRepository {
             isAvailable: data.isAvailable,
             ...(data.isFeatured !== undefined
               ? { isFeatured: data.isFeatured }
+              : {}),
+            ...(data.isOutOfStock !== undefined
+              ? { isOutOfStock: data.isOutOfStock }
               : {}),
             updatedAt: new Date(),
           },
@@ -383,6 +388,7 @@ export class BranchProductsRepository implements IBranchProductsRepository {
         weightOffers: this.weightOffersSelection(),
         isOnSale: schema.branchProducts.isOnSale,
         isFeatured: schema.branchProducts.isFeatured,
+        isOutOfStock: schema.branchProducts.isOutOfStock,
         imageUrls: schema.products.imageUrls,
       })
       .from(schema.branchProducts)
@@ -396,6 +402,7 @@ export class BranchProductsRepository implements IBranchProductsRepository {
       )
       .where(whereClause)
       .orderBy(
+        asc(schema.branchProducts.isOutOfStock),
         desc(schema.branchProducts.isFeatured),
         asc(schema.categories.orderIndex),
         asc(schema.products.name),

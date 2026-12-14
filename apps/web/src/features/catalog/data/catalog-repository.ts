@@ -43,6 +43,7 @@ interface ApiCatalogProductItem {
   weightOffers?: { weightGrams: number; promotionalPrice: number }[];
   isOnSale: boolean;
   isFeatured?: boolean;
+  isOutOfStock?: boolean;
 }
 
 interface ApiPublicCatalogResponse {
@@ -70,6 +71,7 @@ function mapApiProductToCatalogProduct(item: ApiCatalogProductItem): CatalogProd
     promotionalPrice: item.isOnSale ? item.promotionalPrice : null,
     weightOffers: item.isOnSale ? (item.weightOffers ?? []) : [],
     isFeatured: item.isFeatured ?? false,
+    isOutOfStock: item.isOutOfStock ?? false,
   };
 }
 

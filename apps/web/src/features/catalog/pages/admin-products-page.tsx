@@ -164,12 +164,14 @@ export function AdminProductsPage() {
       price: number;
       isAvailable: boolean;
       isFeatured?: boolean;
+      isOutOfStock?: boolean;
       productName: string;
     }) =>
       branchPricingRepository.upsertProduct(branchId, vars.productId, authToken, {
         price: vars.price,
         isAvailable: vars.isAvailable,
         ...(vars.isFeatured !== undefined ? { isFeatured: vars.isFeatured } : {}),
+        ...(vars.isOutOfStock !== undefined ? { isOutOfStock: vars.isOutOfStock } : {}),
       }),
     onSuccess: async (_data, vars) => {
       await invalidateBranchQueries();
@@ -369,6 +371,33 @@ export function AdminProductsPage() {
       price: item.price,
       isAvailable: item.isAvailable,
       isFeatured: !item.isFeatured,
+      productName: item.name,
+    });
+  }
+
+  function handleToggleOutOfStock(item: BranchProductAdminItem) {
+    if (isGeneralAdmin) {
+      showFeedback(
+        "error",
+        "Los administradores generales no pueden modificar el stock de la sucursal."
+      );
+      return;
+    }
+
+    if (item.price === null || item.price <= 0) {
+      showFeedback(
+        "error",
+        `Configurá primero el precio de "${item.name}" antes de marcarlo sin stock.`
+      );
+      return;
+    }
+
+    upsertMutation.mutate({
+      productId: item.productId,
+      price: item.price,
+      isAvailable: item.isAvailable,
+      isFeatured: item.isFeatured,
+      isOutOfStock: !item.isOutOfStock,
       productName: item.name,
     });
   }
@@ -749,6 +778,7 @@ export function AdminProductsPage() {
                 onSavePrice={handleSavePrice}
                 onToggleAvailability={handleToggleAvailability}
                 onToggleFeatured={handleToggleFeatured}
+                onToggleOutOfStock={handleToggleOutOfStock}
                 onOpenOfferModal={openOfferModal}
               />
             ))}
