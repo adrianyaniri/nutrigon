@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { useSearchAnalytics } from "./use-search-analytics";
 
 const capture = vi.hoisted(() => vi.fn());
-vi.mock("@/app/analytics/posthog", () => ({ captureAnalyticsEvent: capture }));
+vi.mock("@/app/analytics/faro", () => ({ captureAnalyticsEvent: capture }));
 afterEach(() => { cleanup(); vi.useRealTimers(); capture.mockReset(); });
 
 it("cancels unsettled, superseded and unmounted searches without duplicate captures", () => {

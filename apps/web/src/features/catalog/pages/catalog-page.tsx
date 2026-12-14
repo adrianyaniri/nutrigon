@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/molecules/empty-state";
 import { SearchInput } from "@/components/molecules/search-input";
 import { SortSelect } from "@/components/molecules/sort-select";
 import { useCart, CartDrawer } from "@/features/cart";
-import { captureAnalyticsEvent } from "@/app/analytics/posthog";
+import { captureAnalyticsEvent } from "@/app/analytics/faro";
 import { formatPrice } from "@/lib/format/price";
 import { CatalogFooter } from "../components/catalog-footer";
 import { CatalogHeader } from "../components/catalog-header";

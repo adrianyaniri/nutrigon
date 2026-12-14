@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const captureAnalyticsEvent = vi.hoisted(() => vi.fn());
-vi.mock("@/app/analytics/posthog", () => ({ captureAnalyticsEvent }));
+vi.mock("@/app/analytics/faro", () => ({ captureAnalyticsEvent }));
 import { CartProvider } from "@/features/cart";
 import { CatalogLandingPage } from "./catalog-landing-page";
 import { CatalogPage } from "./catalog-page";

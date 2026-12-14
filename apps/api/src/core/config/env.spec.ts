@@ -53,4 +53,44 @@ describe('validateEnv', () => {
       }).JWT_SECRET,
     ).toBe(DEFAULT_DEVELOPMENT_JWT_SECRET);
   });
+
+  it('accepts omitted or empty OpenTelemetry OTLP settings in production', () => {
+    const parsed = validateEnv({
+      ...productionConfig,
+      OTEL_EXPORTER_OTLP_ENDPOINT: '',
+      OTEL_EXPORTER_OTLP_HEADERS: '   ',
+      OTEL_SERVICE_NAME: '',
+    });
+
+    expect(parsed.OTEL_EXPORTER_OTLP_ENDPOINT).toBeUndefined();
+    expect(parsed.OTEL_EXPORTER_OTLP_HEADERS).toBeUndefined();
+    expect(parsed.OTEL_SERVICE_NAME).toBe('nutrigon-api');
+  });
+
+  it('rejects an invalid OTEL_EXPORTER_OTLP_ENDPOINT URL', () => {
+    expect(() =>
+      validateEnv({
+        ...productionConfig,
+        OTEL_EXPORTER_OTLP_ENDPOINT: 'not-a-url',
+      }),
+    ).toThrow('Environment validation failed');
+  });
+
+  it('parses valid OpenTelemetry OTLP configuration', () => {
+    const parsed = validateEnv({
+      ...productionConfig,
+      OTEL_EXPORTER_OTLP_ENDPOINT:
+        'https://otlp-gateway-prod-sa-east-1.grafana.net/otlp',
+      OTEL_EXPORTER_OTLP_HEADERS: 'Authorization=Basic%20dXNlcjpwYXNz==',
+      OTEL_SERVICE_NAME: 'nutrigon-api-prod',
+    });
+
+    expect(parsed.OTEL_EXPORTER_OTLP_ENDPOINT).toBe(
+      'https://otlp-gateway-prod-sa-east-1.grafana.net/otlp',
+    );
+    expect(parsed.OTEL_EXPORTER_OTLP_HEADERS).toBe(
+      'Authorization=Basic%20dXNlcjpwYXNz==',
+    );
+    expect(parsed.OTEL_SERVICE_NAME).toBe('nutrigon-api-prod');
+  });
 });

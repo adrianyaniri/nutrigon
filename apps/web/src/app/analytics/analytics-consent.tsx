@@ -5,7 +5,7 @@ import {
   isAnalyticsAvailable,
   rejectAnalytics,
   trackPageView,
-} from "./posthog";
+} from "./faro";
 
 export function AnalyticsConsent() {
   const [consent, setConsent] = useState(getAnalyticsConsent);
@@ -35,8 +35,8 @@ export function AnalyticsConsent() {
         >
           <h2 className="text-sm font-bold text-foreground">Tu privacidad importa</h2>
           <p className="mt-2 text-sm text-muted-foreground">
-            Con tu permiso, usamos analítica y grabaciones de sesión para mejorar el
-            catálogo. Ocultamos textos y campos, y no enviamos el mensaje de WhatsApp.
+            Con tu permiso, usamos analítica y métricas de rendimiento para mejorar el
+            catálogo. Ocultamos datos sensibles y no enviamos el mensaje de WhatsApp.
           </p>
           <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end">
             <button

@@ -1,0 +1,14 @@
+{
+  "mcp": {
+    "servers": {
+      "posthog": {
+        "type": "remote",
+        "url": "https://mcp.posthog.com/mcp"
+      },
+      "grafana": {
+        "type": "remote",
+        "url": "https://mcp.grafana.com/mcp"
+      }
+    }
+  }
+}

@@ -1,7 +1,7 @@
 import { useMemo, useReducer, type ReactNode } from "react";
 import { CartContext, type CartContextValue } from "./cart-context";
 import { cartReducer, countCartItems, initialCartState } from "./cart-reducer";
-import { captureAnalyticsEvent } from "@/app/analytics/posthog";
+import { captureAnalyticsEvent } from "@/app/analytics/faro";
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(cartReducer, initialCartState);

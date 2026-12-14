@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { captureAnalyticsEvent } from "@/app/analytics/posthog";
+import { captureAnalyticsEvent } from "@/app/analytics/faro";
 
 /** Observe settled results without recording the search text in analytics. */
 export function useSearchAnalytics(

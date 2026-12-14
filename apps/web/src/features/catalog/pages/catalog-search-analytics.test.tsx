@@ -9,7 +9,7 @@ import type { BranchCatalogPage } from "../types";
 import { CatalogPage } from "./catalog-page";
 
 const capture = vi.hoisted(() => vi.fn());
-vi.mock("@/app/analytics/posthog", () => ({ captureAnalyticsEvent: capture }));
+vi.mock("@/app/analytics/faro", () => ({ captureAnalyticsEvent: capture }));
 
 function renderSearchPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

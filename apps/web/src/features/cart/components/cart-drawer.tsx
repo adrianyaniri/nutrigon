@@ -16,7 +16,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { ProductImage } from "@/components/atoms/product-image";
 import { useCart } from "@/features/cart";
-import { captureAnalyticsEvent } from "@/app/analytics/posthog";
+import { captureAnalyticsEvent } from "@/app/analytics/faro";
 import {
   buildWhatsAppOrderUrl,
   formatWhatsAppOrderMessage,

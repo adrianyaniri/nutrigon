@@ -1,0 +1,356 @@
+import {
+  getWebInstrumentations,
+  initializeFaro,
+  type EventAttributes,
+  type EventEvent,
+  type Faro,
+  type TransportItem,
+} from "@grafana/faro-web-sdk";
+import { envConfig } from "@/app/config/env";
+
+const CONSENT_KEY = "nutrigon:analytics-consent";
+const EVENT_DOMAIN = "storefront";
+
+type Consent = "accepted" | "rejected";
+type AnalyticsEvent =
+  | "product_viewed"
+  | "add_to_cart"
+  | "checkout_started"
+  | "whatsapp_checkout_clicked"
+  | "catalog_search_completed";
+
+type EventProperties = {
+  product_id?: string;
+  product_name?: string;
+  product_category?: string;
+  quantity?: number;
+  cart_items_count?: number;
+  results_count?: number;
+};
+
+const ALLOWED_EVENTS = new Set([
+  "page_view",
+  "view_changed",
+  "session_start",
+  "product_viewed",
+  "add_to_cart",
+  "checkout_started",
+  "whatsapp_checkout_clicked",
+  "catalog_search_completed",
+]);
+
+let faroInstance: Faro | null = null;
+let lastPagePath: string | null = null;
+let sessionActive = false;
+let pendingPageReset: ReturnType<typeof setTimeout> | null = null;
+let transientConsent: Consent | null = null;
+
+function isPublicPath(pathname: string): boolean {
+  return (
+    pathname === "/" ||
+    pathname === "/catalogo" ||
+    pathname.startsWith("/catalogo/")
+  );
+}
+
+export function isPublicAnalyticsHostname(hostname: string): boolean {
+  return hostname === "www.nutrigon.ar" || hostname === "nutrigon.ar";
+}
+
+function canUseAnalytics(): boolean {
+  const { VITE_FARO_URL, VITE_APP_ENV } = envConfig.env;
+  if (!VITE_FARO_URL) return false;
+  if (import.meta.env.MODE === "test") return true;
+  return (
+    import.meta.env.PROD &&
+    VITE_APP_ENV === "production" &&
+    isPublicAnalyticsHostname(window.location.hostname)
+  );
+}
+
+export function isAnalyticsAvailable(): boolean {
+  return canUseAnalytics();
+}
+
+export function getAnalyticsConsent(): Consent | null {
+  try {
+    const value = localStorage.getItem(CONSENT_KEY);
+    return value === "accepted" || value === "rejected" ? value : null;
+  } catch {
+    return transientConsent;
+  }
+}
+
+function saveConsent(value: Consent): void {
+  transientConsent = value;
+  try {
+    localStorage.setItem(CONSENT_KEY, value);
+  } catch {
+    // If storage is unavailable, consent applies only to this page load.
+  }
+}
+
+export function sanitizeAnalyticsUrl(value: string): string {
+  try {
+    const url = new URL(value, window.location.origin);
+    return `${url.origin}${url.pathname}`;
+  } catch {
+    return window.location.origin;
+  }
+}
+
+function sanitizeEventAttributes(
+  eventName: string,
+  rawAttributes: Record<string, unknown> | undefined
+): EventAttributes | null {
+  const attrs = rawAttributes ?? {};
+
+  if (eventName === "catalog_search_completed") {
+    const rawCount = attrs.results_count;
+    const parsedCount =
+      typeof rawCount === "number"
+        ? rawCount
+        : typeof rawCount === "string" && rawCount.trim() !== ""
+          ? Number(rawCount)
+          : NaN;
+    if (!Number.isSafeInteger(parsedCount) || parsedCount < 0) {
+      return null;
+    }
+    return { results_count: String(parsedCount) };
+  }
+
+  const sanitized: EventAttributes = {};
+
+  if (typeof attrs.path === "string" && eventName === "page_view") {
+    sanitized.path = attrs.path.split(/[?#]/, 1)[0] ?? attrs.path;
+  }
+  if (typeof attrs.product_id === "string") {
+    sanitized.product_id = attrs.product_id;
+  }
+  if (
+    (eventName === "product_viewed" || eventName === "add_to_cart") &&
+    typeof attrs.product_name === "string"
+  ) {
+    sanitized.product_name = attrs.product_name;
+  }
+  if (typeof attrs.product_category === "string") {
+    sanitized.product_category = attrs.product_category;
+  }
+  if (typeof attrs.quantity === "string" || typeof attrs.quantity === "number") {
+    sanitized.quantity = String(attrs.quantity);
+  }
+  if (
+    typeof attrs.cart_items_count === "string" ||
+    typeof attrs.cart_items_count === "number"
+  ) {
+    sanitized.cart_items_count = String(attrs.cart_items_count);
+  }
+
+  return sanitized;
+}
+
+function scrubTransportItem(item: TransportItem): TransportItem | null {
+  if (!isPublicPath(window.location.pathname)) return null;
+  if (item.type === "log") return null;
+
+  const meta = {
+    ...item.meta,
+    ...(item.meta?.page?.url
+      ? {
+          page: {
+            ...item.meta.page,
+            url: sanitizeAnalyticsUrl(item.meta.page.url),
+          },
+        }
+      : {}),
+  };
+  delete meta.user;
+
+  if (item.type === "event") {
+    const eventPayload = item.payload as EventEvent;
+    if (!ALLOWED_EVENTS.has(eventPayload.name)) return null;
+    const attributes = sanitizeEventAttributes(
+      eventPayload.name,
+      eventPayload.attributes as Record<string, unknown> | undefined
+    );
+    if (attributes === null) return null;
+
+    return {
+      ...item,
+      meta,
+      payload: {
+        ...eventPayload,
+        attributes,
+      },
+    };
+  }
+
+  if (item.type === "measurement" || item.type === "exception") {
+    return {
+      ...item,
+      meta,
+    };
+  }
+
+  return null;
+}
+
+function serializeEventProperties(properties: EventProperties): EventAttributes {
+  const attributes: EventAttributes = {};
+  if (properties.product_id !== undefined) {
+    attributes.product_id = properties.product_id;
+  }
+  if (properties.product_name !== undefined) {
+    attributes.product_name = properties.product_name;
+  }
+  if (properties.product_category !== undefined) {
+    attributes.product_category = properties.product_category;
+  }
+  if (properties.quantity !== undefined) {
+    attributes.quantity = String(properties.quantity);
+  }
+  if (properties.cart_items_count !== undefined) {
+    attributes.cart_items_count = String(properties.cart_items_count);
+  }
+  if (properties.results_count !== undefined) {
+    attributes.results_count = String(properties.results_count);
+  }
+  return attributes;
+}
+
+function initialize(): void {
+  if (
+    faroInstance ||
+    !canUseAnalytics() ||
+    !isPublicPath(window.location.pathname)
+  ) {
+    return;
+  }
+
+  const { VITE_FARO_URL, VITE_FARO_APP_NAME, VITE_APP_ENV } = envConfig.env;
+  if (!VITE_FARO_URL) return;
+
+  try {
+    faroInstance = initializeFaro({
+      url: VITE_FARO_URL,
+      app: {
+        name: VITE_FARO_APP_NAME || "nutrigon-web",
+        environment: VITE_APP_ENV,
+      },
+      paused: false,
+      sessionTracking: {
+        persistent: false,
+        samplingRate: 1,
+      },
+      instrumentations: [
+        ...getWebInstrumentations({
+          captureConsole: false,
+          enableContentSecurityPolicyInstrumentation: false,
+        }),
+      ],
+      beforeSend: scrubTransportItem,
+    });
+    sessionActive = true;
+  } catch {
+    // Analytics must never prevent catalog browsing or checkout.
+  }
+}
+
+export function startAnalyticsIfConsented(): void {
+  if (pendingPageReset !== null) {
+    clearTimeout(pendingPageReset);
+    pendingPageReset = null;
+  }
+  if (getAnalyticsConsent() !== "accepted") return;
+
+  if (!faroInstance) {
+    initialize();
+  } else if (canUseAnalytics() && isPublicPath(window.location.pathname)) {
+    try {
+      if (!sessionActive) {
+        faroInstance.unpause();
+        sessionActive = true;
+      }
+    } catch {
+      // Analytics is optional.
+    }
+  }
+}
+
+export function acceptAnalytics(): void {
+  saveConsent("accepted");
+  startAnalyticsIfConsented();
+}
+
+export function rejectAnalytics(): void {
+  saveConsent("rejected");
+  if (pendingPageReset !== null) clearTimeout(pendingPageReset);
+  pendingPageReset = null;
+  lastPagePath = null;
+  if (faroInstance) {
+    try {
+      faroInstance.pause();
+    } catch {
+      // A failed analytics SDK must not block the privacy control.
+    }
+    sessionActive = false;
+  }
+}
+
+export function stopAnalyticsSession(): void {
+  if (faroInstance && sessionActive && !isPublicPath(window.location.pathname)) {
+    try {
+      faroInstance.pause();
+    } catch {
+      // Best-effort session cleanup.
+    }
+    sessionActive = false;
+  }
+  // StrictMode immediately remounts effects; a real route exit survives this tick.
+  if (pendingPageReset !== null) clearTimeout(pendingPageReset);
+  pendingPageReset = setTimeout(() => {
+    lastPagePath = null;
+    pendingPageReset = null;
+  }, 0);
+}
+
+export function trackPageView(pathname: string): void {
+  startAnalyticsIfConsented();
+  const path = pathname.split(/[?#]/, 1)[0] ?? pathname;
+  if (!faroInstance || !sessionActive || !isPublicPath(path) || lastPagePath === path) {
+    return;
+  }
+  lastPagePath = path;
+  try {
+    faroInstance.api.setView({ name: path });
+    faroInstance.api.pushEvent("page_view", { path }, EVENT_DOMAIN, {
+      skipDedupe: true,
+    });
+  } catch {
+    // A failed analytics SDK must not affect navigation.
+  }
+}
+
+export function captureAnalyticsEvent(
+  event: AnalyticsEvent,
+  properties: EventProperties
+): void {
+  if (
+    !faroInstance ||
+    !sessionActive ||
+    getAnalyticsConsent() !== "accepted" ||
+    !isPublicPath(window.location.pathname)
+  ) {
+    return;
+  }
+  try {
+    faroInstance.api.pushEvent(
+      event,
+      serializeEventProperties(properties),
+      EVENT_DOMAIN,
+      { skipDedupe: true }
+    );
+  } catch {
+    // A failed analytics SDK must not affect cart or checkout actions.
+  }
+}

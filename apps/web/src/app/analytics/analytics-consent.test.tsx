@@ -10,7 +10,7 @@ const analytics = vi.hoisted(() => ({
   isAnalyticsAvailable: vi.fn(() => true),
 }));
 
-vi.mock("./posthog", () => analytics);
+vi.mock("./faro", () => analytics);
 
 describe("AnalyticsConsent", () => {
   beforeEach(() => {
@@ -20,8 +20,9 @@ describe("AnalyticsConsent", () => {
   });
   afterEach(cleanup);
 
-  it("requires an explicit choice before tracking and supports revocation", () => {
+  it("requires an explicit choice before tracking and supports revocation without claiming session video recording", () => {
     render(<AnalyticsConsent />);
+    expect(document.body.textContent).not.toContain("grabaciones de sesión");
     expect(analytics.acceptAnalytics).not.toHaveBeenCalled();
     expect(analytics.trackPageView).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Aceptar analítica" }));

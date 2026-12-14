@@ -2,7 +2,7 @@ import { cleanup, render, screen, fireEvent } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const captureAnalyticsEvent = vi.hoisted(() => vi.fn());
-vi.mock("@/app/analytics/posthog", () => ({ captureAnalyticsEvent }));
+vi.mock("@/app/analytics/faro", () => ({ captureAnalyticsEvent }));
 import { CartProvider, useCart } from "@/features/cart";
 import { CartDrawer } from "./cart-drawer";
 import type { CatalogBranch, CatalogProduct } from "@/features/catalog/types";
