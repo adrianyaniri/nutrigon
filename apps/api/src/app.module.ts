@@ -5,6 +5,7 @@ import { ZodValidationPipe } from 'nestjs-zod';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { DatabaseModule } from './core/database/database.module.js';
+import { ObservabilityModule } from './core/observability/observability.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { BranchesModule } from './modules/branches/branches.module.js';
 import { CategoriesModule } from './modules/categories/categories.module.js';
@@ -24,6 +25,7 @@ import { UsersModule } from './modules/users/users.module.js';
       },
     ]),
     DatabaseModule,
+    ObservabilityModule,
     AuthModule,
     BranchesModule,
     CategoriesModule,

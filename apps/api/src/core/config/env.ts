@@ -41,6 +41,18 @@ const baseEnvSchema = z.object({
   R2_PUBLIC_URL: z.string().default('https://media.nutrigon.com'),
   INITIAL_ADMIN_EMAIL: z.string().email().optional(),
   INITIAL_ADMIN_PASSWORD: z.string().min(12).optional(),
+  OTEL_EXPORTER_OTLP_ENDPOINT: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.string().url().optional(),
+  ),
+  OTEL_EXPORTER_OTLP_HEADERS: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.string().optional(),
+  ),
+  OTEL_SERVICE_NAME: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.string().default('nutrigon-api'),
+  ),
 });
 
 export const envSchema = baseEnvSchema.superRefine((config, context) => {

@@ -41,6 +41,7 @@ const ALLOWED_EVENTS = new Set([
 
 let faroInstance: Faro | null = null;
 let lastPagePath: string | null = null;
+let lastApiPagePath: string | null = null;
 let sessionActive = false;
 let pendingPageReset: ReturnType<typeof setTimeout> | null = null;
 let transientConsent: Consent | null = null;
@@ -58,9 +59,16 @@ export function isPublicAnalyticsHostname(hostname: string): boolean {
 }
 
 function canUseAnalytics(): boolean {
-  const { VITE_FARO_URL, VITE_APP_ENV } = envConfig.env;
+  const { VITE_FARO_URL, VITE_APP_ENV, VITE_FARO_ALLOW_LOCAL } = envConfig.env;
   if (!VITE_FARO_URL) return false;
   if (import.meta.env.MODE === "test") return true;
+  if (
+    VITE_FARO_ALLOW_LOCAL &&
+    (window.location.hostname === "localhost" ||
+      window.location.hostname === "127.0.0.1")
+  ) {
+    return true;
+  }
   return (
     import.meta.env.PROD &&
     VITE_APP_ENV === "production" &&
@@ -314,10 +322,69 @@ export function stopAnalyticsSession(): void {
   }, 0);
 }
 
+function extractBranchSlugFromPath(pathname: string): string | undefined {
+  const match = pathname.match(/^\/catalogo\/([^/?#]+)/);
+  return match?.[1] ? decodeURIComponent(match[1]) : undefined;
+}
+
+function sendStorefrontEventToApi(payload: {
+  event: "page_view" | AnalyticsEvent;
+  path?: string;
+  productName?: string;
+  quantity?: number;
+  cartItemsCount?: number;
+  resultsCount?: number;
+}): void {
+  if (import.meta.env.MODE === "test") return;
+  const apiUrl = envConfig.env.VITE_API_URL?.replace(/\/+$/, "");
+  if (!apiUrl) return;
+
+  const isLocalhost =
+    !import.meta.env.PROD &&
+    (window.location.hostname === "localhost" ||
+      window.location.hostname === "127.0.0.1");
+  if (!isLocalhost && getAnalyticsConsent() !== "accepted") return;
+
+  const path = (payload.path ?? window.location.pathname).split(/[?#]/, 1)[0];
+  if (!path || !isPublicPath(path)) return;
+
+  const branchSlug = extractBranchSlugFromPath(path);
+  try {
+    void fetch(`${apiUrl}/api/v1/analytics/events`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      keepalive: true,
+      body: JSON.stringify({
+        event: payload.event,
+        ...(branchSlug ? { branchSlug } : {}),
+        path,
+        ...(payload.productName ? { productName: payload.productName } : {}),
+        ...(payload.quantity !== undefined ? { quantity: payload.quantity } : {}),
+        ...(payload.cartItemsCount !== undefined
+          ? { cartItemsCount: payload.cartItemsCount }
+          : {}),
+        ...(payload.resultsCount !== undefined
+          ? { resultsCount: payload.resultsCount }
+          : {}),
+      }),
+    });
+  } catch {
+    // Analytics must never interrupt storefront usage.
+  }
+}
+
 export function trackPageView(pathname: string): void {
   startAnalyticsIfConsented();
   const path = pathname.split(/[?#]/, 1)[0] ?? pathname;
-  if (!faroInstance || !sessionActive || !isPublicPath(path) || lastPagePath === path) {
+  if (!isPublicPath(path)) {
+    return;
+  }
+  if (lastApiPagePath !== path) {
+    lastApiPagePath = path;
+    sendStorefrontEventToApi({ event: "page_view", path });
+  }
+
+  if (!faroInstance || !sessionActive || lastPagePath === path) {
     return;
   }
   lastPagePath = path;
@@ -335,11 +402,21 @@ export function captureAnalyticsEvent(
   event: AnalyticsEvent,
   properties: EventProperties
 ): void {
+  if (!isPublicPath(window.location.pathname)) {
+    return;
+  }
+  sendStorefrontEventToApi({
+    event,
+    productName: properties.product_name,
+    quantity: properties.quantity,
+    cartItemsCount: properties.cart_items_count,
+    resultsCount: properties.results_count,
+  });
+
   if (
     !faroInstance ||
     !sessionActive ||
-    getAnalyticsConsent() !== "accepted" ||
-    !isPublicPath(window.location.pathname)
+    getAnalyticsConsent() !== "accepted"
   ) {
     return;
   }
