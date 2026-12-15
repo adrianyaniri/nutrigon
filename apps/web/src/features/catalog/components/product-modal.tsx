@@ -87,8 +87,12 @@ export function ProductModal({
     if (!product || product.isOutOfStock) return;
     const branchSlug = branch?.slug ?? "centro";
     addProduct(
-      branchSlug, product.id, quantity,
-      isWeight ? selectedPortion : undefined, product.name
+      branchSlug,
+      product.id,
+      quantity,
+      isWeight ? selectedPortion : undefined,
+      product.name,
+      product
     );
 
     setIsAddedFeedback(true);

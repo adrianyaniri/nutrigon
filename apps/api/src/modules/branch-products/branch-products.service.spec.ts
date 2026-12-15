@@ -80,6 +80,8 @@ class FakeBranchProductsRepository implements IBranchProductsRepository {
   };
   public lastAdminQuery: BranchProductQueryDto | null = null;
   public lastCatalogQuery: BranchProductQueryDto | null = null;
+  public lastLookupIds: readonly string[] | null = null;
+  public publishedByIds: BranchCatalogRow[] = [];
   public lastUpsert: {
     branchId: string;
     productId: string;
@@ -149,6 +151,15 @@ class FakeBranchProductsRepository implements IBranchProductsRepository {
 
   async findPublishedCategories(_branchId: string) {
     return this.publishedCategories;
+  }
+
+  async findPublishedByProductIds(
+    _branchId: string,
+    productIds: readonly string[],
+  ) {
+    this.lastLookupIds = productIds;
+    const idSet = new Set(productIds);
+    return this.publishedByIds.filter((row) => idSet.has(row.id));
   }
 }
 
@@ -693,6 +704,72 @@ describe('BranchProductsService', () => {
 
       const result = await service.getPublicCatalog('centro', {});
       expect(result.items.map((item) => item.isOutOfStock)).toEqual([false, true]);
+    });
+
+    it('deduplicates product IDs and returns mapped public catalog items', async () => {
+      const otherProductId = '44444444-4444-4444-8444-444444444444';
+      repo.publishedByIds = [
+        {
+          id: PRODUCT_ID,
+          name: 'Cúrcuma',
+          description: null,
+          categoryId: CATEGORY_ID,
+          categoryName: 'Especias',
+          saleUnit: SaleUnit.WEIGHT,
+          weightOptionsGrams: [25, 50, 100],
+          defaultWeightGrams: 25,
+          priceReferenceGrams: 100,
+          price: '12000.00',
+          promotionalPrice: null,
+          weightOffers: [{ weightGrams: 100, promotionalPrice: '1000.00' }],
+          isOnSale: true,
+          isFeatured: false,
+          isOutOfStock: true,
+          imageUrls: ['https://cdn.example/curcuma.webp'],
+        },
+      ];
+
+      const result = await service.getPublicCatalogItems('centro', [
+        PRODUCT_ID,
+        PRODUCT_ID,
+        otherProductId,
+      ]);
+
+      expect(repo.lastLookupIds).toEqual([PRODUCT_ID, otherProductId]);
+      expect(result).toEqual({
+        items: [
+          {
+            id: PRODUCT_ID,
+            name: 'Cúrcuma',
+            description: null,
+            categoryId: CATEGORY_ID,
+            categoryName: 'Especias',
+            saleUnit: SaleUnit.WEIGHT,
+            weightOptionsGrams: [25, 50, 100],
+            defaultWeightGrams: 25,
+            priceReferenceGrams: 100,
+            price: 12000,
+            promotionalPrice: null,
+            weightOffers: [{ weightGrams: 100, promotionalPrice: 1000 }],
+            isOnSale: true,
+            isFeatured: false,
+            isOutOfStock: true,
+            priceUnitLabel: 'kg',
+            imageUrls: ['https://cdn.example/curcuma.webp'],
+          },
+        ],
+      });
+    });
+
+    it('throws NotFoundException when getting catalog items for unknown or inactive branch', async () => {
+      await expect(
+        service.getPublicCatalogItems('nope', [PRODUCT_ID]),
+      ).rejects.toBeInstanceOf(NotFoundException);
+
+      branches = [makeBranch({ isActive: false })];
+      await expect(
+        service.getPublicCatalogItems('centro', [PRODUCT_ID]),
+      ).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 });

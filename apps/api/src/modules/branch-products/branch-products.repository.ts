@@ -3,6 +3,7 @@ import {
   eq,
   and,
   or,
+  inArray,
   ilike,
   isNull,
   isNotNull,
@@ -417,6 +418,53 @@ export class BranchProductsRepository implements IBranchProductsRepository {
       limit,
       totalPages: Math.ceil(total / limit) || 1,
     };
+  }
+
+  async findPublishedByProductIds(
+    branchId: string,
+    productIds: readonly string[],
+  ): Promise<BranchCatalogRow[]> {
+    if (productIds.length === 0) {
+      return [];
+    }
+
+    return this.db
+      .select({
+        id: schema.products.id,
+        weightOptionsGrams: schema.products.weightOptionsGrams,
+        defaultWeightGrams: schema.products.defaultWeightGrams,
+        priceReferenceGrams: schema.products.priceReferenceGrams,
+        name: schema.products.name,
+        description: schema.products.description,
+        categoryId: schema.products.categoryId,
+        categoryName: schema.categories.name,
+        saleUnit: schema.products.saleUnit,
+        price: schema.branchProducts.price,
+        promotionalPrice: schema.branchProducts.promotionalPrice,
+        weightOffers: this.weightOffersSelection(),
+        isOnSale: schema.branchProducts.isOnSale,
+        isFeatured: schema.branchProducts.isFeatured,
+        isOutOfStock: schema.branchProducts.isOutOfStock,
+        imageUrls: schema.products.imageUrls,
+      })
+      .from(schema.branchProducts)
+      .innerJoin(
+        schema.products,
+        eq(schema.branchProducts.productId, schema.products.id),
+      )
+      .innerJoin(
+        schema.categories,
+        eq(schema.products.categoryId, schema.categories.id),
+      )
+      .where(
+        and(
+          eq(schema.branchProducts.branchId, branchId),
+          eq(schema.branchProducts.isAvailable, true),
+          eq(schema.products.isActive, true),
+          eq(schema.categories.isActive, true),
+          inArray(schema.products.id, [...productIds]),
+        ),
+      );
   }
 
   async findPublishedCategories(

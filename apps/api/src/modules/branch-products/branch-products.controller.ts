@@ -12,6 +12,7 @@ import {
   UpsertBranchProductDto,
   UpdateBranchProductOfferDto,
   BranchProductQueryDto,
+  BranchCatalogItemsQueryDto,
 } from './dto/branch-product.dto.js';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { AuthBranchScoped, AuthBranchMutate } from '../../common/decorators/auth-roles.decorator.js';
@@ -27,6 +28,15 @@ export class BranchProductsController {
     @Query() query: BranchProductQueryDto,
   ) {
     return this.branchProductsService.getPublicCatalog(slug, query);
+  }
+
+  @Public()
+  @Get(':slug/catalog/items')
+  async getPublicCatalogItems(
+    @Param('slug') slug: string,
+    @Query() query: BranchCatalogItemsQueryDto,
+  ) {
+    return this.branchProductsService.getPublicCatalogItems(slug, query.ids);
   }
 
   @Public()

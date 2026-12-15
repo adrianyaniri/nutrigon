@@ -93,5 +93,9 @@ export interface IBranchProductsRepository {
     branchId: string,
     query: BranchProductQueryDto,
   ): Promise<PaginatedResult<BranchCatalogRow>>;
+  findPublishedByProductIds(
+    branchId: string,
+    productIds: readonly string[],
+  ): Promise<BranchCatalogRow[]>;
   findPublishedCategories(branchId: string): Promise<BranchCatalogCategory[]>;
 }

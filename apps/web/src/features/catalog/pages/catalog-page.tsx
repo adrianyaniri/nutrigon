@@ -19,13 +19,23 @@ import { ProductModal } from "../components/product-modal";
 import { ProductGrid } from "../components/product-grid";
 import { useCatalogFilters } from "../hooks/use-catalog-filters";
 import { useSearchAnalytics } from "../hooks/use-search-analytics";
-import { useBranchCatalogPages, useBranches } from "../hooks/use-catalog-queries";
+import {
+  useBranchCatalogItems,
+  useBranchCatalogPages,
+  useBranches,
+} from "../hooks/use-catalog-queries";
 import {
   buildCategoryOptions,
   filterAndSortProducts,
   getEffectivePrice,
 } from "../lib/filter-products";
-import { getEffectivePortionPrice } from "../lib/portion-pricing";
+import {
+  getEffectivePortionPrice,
+  getPortionOptions,
+  multiplyPrice,
+  portionGrams,
+  sumPrices,
+} from "../lib/portion-pricing";
 import type { BranchCatalogPage, CatalogProduct, SortOption } from "../types";
 
 const SORT_OPTIONS: readonly { value: SortOption; label: string }[] = [
@@ -73,6 +83,16 @@ export function CatalogPage() {
   );
   const products = useMemo(() => uniqueProducts(pages), [pages]);
   const { state: cartState, itemCount, addProduct } = useCart();
+  const cartProductIds = useMemo(
+    () => Array.from(new Set(cartState.lines.map((line) => line.productId))).sort(),
+    [cartState.lines]
+  );
+  const cartItemsQuery = useBranchCatalogItems(
+    isValidBranch ? (branchSlug ?? null) : null,
+    cartProductIds
+  );
+  const isAuthoritativeCartLoaded =
+    cartItemsQuery.isSuccess && !cartItemsQuery.isFetching;
 
   useEffect(() => {
     if (!branchSlug || !isValidBranch || branches.length === 0) return;
@@ -98,18 +118,39 @@ export function CatalogPage() {
     [catalog, products, filters]
   );
   const cartTotalAmount = useMemo(() => {
-    const productMap = new Map(products.map((product) => [product.id, product]));
-    return cartState.lines.reduce((total, line) => {
-      const product = productMap.get(line.productId);
-      if (!product) return total;
-      const price = getEffectivePrice(product);
+    const authoritativeMap = new Map(
+      (cartItemsQuery.data ?? []).map((product) => [product.id, product])
+    );
+    const catalogMap = new Map(products.map((product) => [product.id, product]));
+    const lineTotals = cartState.lines.map((line) => {
+      const authoritativeProduct = authoritativeMap.get(line.productId);
+      if (isAuthoritativeCartLoaded && !authoritativeProduct) return 0;
+      const product =
+        authoritativeProduct ?? catalogMap.get(line.productId) ?? line.product;
+      if (!product || product.isOutOfStock) return 0;
+      const isWeight = product.saleUnit === "WEIGHT" && !product.isCombo;
+      if (isWeight) {
+        if (!line.portion) return 0;
+        try {
+          const grams = portionGrams(line.portion);
+          const isValidPortion = getPortionOptions(product).some(
+            (option) => portionGrams(option.value) === grams
+          );
+          if (!isValidPortion) return 0;
+        } catch {
+          return 0;
+        }
+      } else if (line.portion) {
+        return 0;
+      }
       const unitPrice =
-        product.saleUnit === "WEIGHT" && line.portion
+        isWeight && line.portion
           ? getEffectivePortionPrice(product, line.portion)
-          : price;
-      return total + unitPrice * line.quantity;
-    }, 0);
-  }, [products, cartState.lines]);
+          : getEffectivePrice(product);
+      return multiplyPrice(unitPrice, line.quantity);
+    });
+    return sumPrices(lineTotals);
+  }, [cartItemsQuery.data, isAuthoritativeCartLoaded, products, cartState.lines]);
 
   const activeCategory = categoryOptions.find(
     (option) => option.value === filters.categorySlug
@@ -123,7 +164,7 @@ export function CatalogPage() {
   function handleAdd(product: CatalogProduct) {
     if (product.saleUnit === "WEIGHT" && !product.isCombo) handleSelectProduct(product);
     else if (branchSlug)
-      addProduct(branchSlug, product.id, undefined, undefined, product.name);
+      addProduct(branchSlug, product.id, undefined, undefined, product.name, product);
   }
 
   function handleSelectProduct(product: CatalogProduct) {
@@ -137,6 +178,9 @@ export function CatalogPage() {
 
   function handleOpenCart() {
     setIsCartOpen(true);
+    if (cartProductIds.length > 0) {
+      void cartItemsQuery.refetch();
+    }
     if (itemCount > 0)
       captureAnalyticsEvent("checkout_started", { cart_items_count: itemCount });
   }
@@ -343,6 +387,8 @@ export function CatalogPage() {
         onClose={() => setIsCartOpen(false)}
         branch={catalog?.branch}
         products={products}
+        authoritativeProducts={cartItemsQuery.data}
+        isAuthoritativeLoaded={isAuthoritativeCartLoaded}
       />
       <ProductModal
         isOpen={selectedProduct !== null}

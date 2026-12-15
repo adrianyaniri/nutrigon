@@ -16,6 +16,10 @@ export interface CatalogRepository {
     branchSlug: string,
     request: CatalogPageRequest
   ): Promise<BranchCatalogPage>;
+  getBranchCatalogItems(
+    branchSlug: string,
+    productIds: readonly string[]
+  ): Promise<CatalogProduct[]>;
 }
 
 interface ApiBranchItem {
@@ -54,6 +58,10 @@ interface ApiPublicCatalogResponse {
   page: number;
   limit: number;
   totalPages: number;
+}
+
+interface ApiPublicCatalogItemsResponse {
+  items: ApiCatalogProductItem[];
 }
 
 function mapApiProductToCatalogProduct(item: ApiCatalogProductItem): CatalogProduct {
@@ -126,7 +134,26 @@ export const mockCatalogRepository: CatalogRepository = {
   async getBranchCatalogPage(branchSlug, request) {
     return createMockPage(branchSlug, request);
   },
+  async getBranchCatalogItems(branchSlug, productIds) {
+    if (productIds.length === 0) return [];
+    const catalog = getMockBranchCatalog(branchSlug);
+    if (!catalog) throw new Error(`Branch "${branchSlug}" was not found.`);
+    const idSet = new Set(productIds);
+    return catalog.products.filter((product) => idSet.has(product.id));
+  },
 };
+
+function createCatalogItemsUrl(
+  baseUrl: string,
+  branchSlug: string,
+  productIds: readonly string[]
+): string {
+  const uniqueIds = Array.from(new Set(productIds));
+  const params = new URLSearchParams({
+    ids: uniqueIds.join(","),
+  });
+  return `${baseUrl}/api/v1/branches/${encodeURIComponent(branchSlug)}/catalog/items?${params.toString()}`;
+}
 
 function createCatalogUrl(
   baseUrl: string,
@@ -194,6 +221,21 @@ export function createHttpCatalogRepository(
         totalPages: payload.totalPages,
       };
     },
+
+    async getBranchCatalogItems(branchSlug, productIds): Promise<CatalogProduct[]> {
+      const uniqueIds = Array.from(new Set(productIds));
+      if (uniqueIds.length === 0) return [];
+      const response = await fetchFn(
+        createCatalogItemsUrl(normalizedBase, branchSlug, uniqueIds)
+      );
+      if (!response.ok) {
+        throw new Error(
+          `Branch "${branchSlug}" catalog items failed (status ${response.status}).`
+        );
+      }
+      const payload = (await response.json()) as ApiPublicCatalogItemsResponse;
+      return payload.items.map(mapApiProductToCatalogProduct);
+    },
   };
 }
 
@@ -217,6 +259,15 @@ export const catalogRepository: CatalogRepository = isTestEnv
         } catch (error) {
           if (import.meta.env.DEV)
             return mockCatalogRepository.getBranchCatalogPage(branchSlug, request);
+          throw error;
+        }
+      },
+      async getBranchCatalogItems(branchSlug, productIds) {
+        try {
+          return await httpRepository.getBranchCatalogItems(branchSlug, productIds);
+        } catch (error) {
+          if (import.meta.env.DEV)
+            return mockCatalogRepository.getBranchCatalogItems(branchSlug, productIds);
           throw error;
         }
       },

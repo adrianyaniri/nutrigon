@@ -13,6 +13,7 @@ import {
   type BranchCatalogItem,
   type BranchProductCounts,
   type BranchPublicCatalogResponse,
+  type BranchPublicCatalogItemsResponse,
   type BranchPublicOffersResponse,
 } from '@nutrigon/contracts';
 import {
@@ -370,6 +371,32 @@ export class BranchProductsService {
       page: result.page,
       limit: result.limit,
       totalPages: result.totalPages,
+    };
+  }
+
+  async getPublicCatalogItems(
+    slug: string,
+    productIds: readonly string[],
+  ): Promise<BranchPublicCatalogItemsResponse> {
+    const branch = await this.branchesRepository.findBySlug(slug);
+    if (!branch || !branch.isActive) {
+      throw new NotFoundException(
+        `Branch "${slug}" was not found or is inactive`,
+      );
+    }
+
+    const uniqueIds = Array.from(new Set(productIds));
+    if (uniqueIds.length === 0) {
+      return { items: [] };
+    }
+
+    const rows = await this.branchProductsRepository.findPublishedByProductIds(
+      branch.id,
+      uniqueIds,
+    );
+
+    return {
+      items: rows.map((row) => this.mapRowToCatalogItem(row)),
     };
   }
 

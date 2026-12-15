@@ -42,14 +42,18 @@ export interface CartDrawerProps {
   onClose: () => void;
   branch?: CatalogBranch | null;
   products: readonly CatalogProduct[];
+  authoritativeProducts?: readonly CatalogProduct[];
+  isAuthoritativeLoaded?: boolean;
 }
+
+type CartItemIssue = "unavailable" | "out_of_stock" | "invalid_portion" | null;
 
 function describeSaleUnit(unit: SaleUnit): string {
   return unit === "WEIGHT" ? "Peso sin seleccionar" : "Unidad";
 }
 
 function hasValidPortion(product: CatalogProduct, portion?: string): boolean {
-  if (product.saleUnit !== "WEIGHT") return !portion;
+  if (product.saleUnit !== "WEIGHT" || product.isCombo) return !portion;
   if (!portion) return false;
   try {
     const grams = portionGrams(portion);
@@ -61,7 +65,14 @@ function hasValidPortion(product: CatalogProduct, portion?: string): boolean {
   }
 }
 
-export function CartDrawer({ isOpen, onClose, branch, products }: CartDrawerProps) {
+export function CartDrawer({
+  isOpen,
+  onClose,
+  branch,
+  products,
+  authoritativeProducts,
+  isAuthoritativeLoaded = false,
+}: CartDrawerProps) {
   const { state, itemCount, addProduct, decrementProduct, removeProduct, clear } =
     useCart();
   const [fulfillment, setFulfillment] = useState<"pickup" | "delivery">("pickup");
@@ -78,32 +89,59 @@ export function CartDrawer({ isOpen, onClose, branch, products }: CartDrawerProp
   const notesInputId = useId();
   const fulfillmentLabelId = useId();
 
-  // Map cart lines to rich catalog items
+  // Map every cart line to its resolved catalog item without dropping missing lines
   const cartItems = useMemo(() => {
-    const productMap = new Map(products.map((p) => [p.id, p]));
-    return state.lines
-      .map((line) => {
-        const product = productMap.get(line.productId);
-        if (!product) return null;
-        const basePrice = getEffectivePrice(product);
-        const isValid = hasValidPortion(product, line.portion);
-        const unitPrice = !isValid
+    const authoritativeMap = new Map(
+      (authoritativeProducts ?? []).map((p) => [p.id, p])
+    );
+    const catalogMap = new Map(products.map((p) => [p.id, p]));
+
+    return state.lines.map((line) => {
+      const authoritativeProduct = authoritativeMap.get(line.productId);
+      const catalogProduct = catalogMap.get(line.productId);
+      const fallbackProduct = line.product;
+
+      const isConfirmedUnavailable =
+        Boolean(isAuthoritativeLoaded) && !authoritativeProduct;
+
+      const resolvedProduct = isConfirmedUnavailable
+        ? (fallbackProduct ?? catalogProduct ?? null)
+        : (authoritativeProduct ?? catalogProduct ?? fallbackProduct ?? null);
+
+      let issue: CartItemIssue = null;
+      if (isConfirmedUnavailable || !resolvedProduct) {
+        issue = "unavailable";
+      } else if (resolvedProduct.isOutOfStock) {
+        issue = "out_of_stock";
+      } else if (!hasValidPortion(resolvedProduct, line.portion)) {
+        issue = "invalid_portion";
+      }
+
+      const isValid = issue === null;
+      const isWeight =
+        resolvedProduct !== null &&
+        resolvedProduct.saleUnit === "WEIGHT" &&
+        !resolvedProduct.isCombo;
+      const unitPrice =
+        !isValid || !resolvedProduct
           ? 0
-          : product.saleUnit === "WEIGHT" && line.portion
-            ? getEffectivePortionPrice(product, line.portion)
-            : basePrice;
-        const lineTotal = multiplyPrice(unitPrice, line.quantity);
-        return {
-          isValid,
-          product,
-          quantity: line.quantity,
-          portion: line.portion,
-          unitPrice,
-          lineTotal,
-        };
-      })
-      .filter((item): item is NonNullable<typeof item> => item !== null);
-  }, [state.lines, products]);
+          : isWeight && line.portion
+            ? getEffectivePortionPrice(resolvedProduct, line.portion)
+            : getEffectivePrice(resolvedProduct);
+      const lineTotal = multiplyPrice(unitPrice, line.quantity);
+
+      return {
+        line,
+        isValid,
+        issue,
+        product: resolvedProduct,
+        quantity: line.quantity,
+        portion: line.portion,
+        unitPrice,
+        lineTotal,
+      };
+    });
+  }, [state.lines, products, authoritativeProducts, isAuthoritativeLoaded]);
 
   const totalAmount = useMemo(
     () => sumPrices(cartItems.map((item) => item.lineTotal)),
@@ -112,21 +150,30 @@ export function CartDrawer({ isOpen, onClose, branch, products }: CartDrawerProp
 
   if (!isOpen) return null;
 
-  const hasInvalidItems =
-    cartItems.length !== state.lines.length || cartItems.some((item) => !item.isValid);
+  const hasUnavailableOrPortionIssues = cartItems.some(
+    (item) => item.issue === "unavailable" || item.issue === "invalid_portion"
+  );
+  const hasOutOfStockItems = cartItems.some((item) => item.issue === "out_of_stock");
+  const hasInvalidItems = hasUnavailableOrPortionIssues || hasOutOfStockItems;
 
   const branchName = branch?.name ?? "Principal";
 
   function handleSendWhatsApp() {
     if (hasInvalidItems || !cartItems.length) return;
-    const orderItems: OrderItem[] = cartItems.map((item) => ({
-      name: item.product.name,
-      quantity: item.quantity,
-      saleUnit: item.product.saleUnit,
-      portion: item.portion,
-      unitPrice: item.unitPrice,
-      lineTotal: item.lineTotal,
-    }));
+    const orderItems: OrderItem[] = cartItems.flatMap((item) => {
+      if (!item.product) return [];
+      return [
+        {
+          name: item.product.name,
+          quantity: item.quantity,
+          saleUnit: item.product.saleUnit,
+          portion: item.portion,
+          unitPrice: item.unitPrice,
+          lineTotal: item.lineTotal,
+        },
+      ];
+    });
+    if (orderItems.length !== cartItems.length) return;
 
     const message = formatWhatsAppOrderMessage({
       branchName,
@@ -263,9 +310,9 @@ export function CartDrawer({ isOpen, onClose, branch, products }: CartDrawerProp
               role="alert"
               className="rounded-xl border border-destructive p-3 text-sm text-foreground"
             >
-              Revisá las cantidades: hay productos o pesos que ya no están disponibles.
-              Eliminá los ítems afectados y volvé a elegirlos en el catálogo antes de
-              enviar el pedido.
+              {hasUnavailableOrPortionIssues
+                ? "Revisá las cantidades: hay productos o pesos que ya no están disponibles. Eliminá los ítems afectados y volvé a elegirlos en el catálogo antes de enviar el pedido."
+                : "Hay productos en tu pedido que están sin stock en esta sucursal. Eliminá los ítems afectados antes de enviar el pedido."}
             </p>
           )}
           {/* Cart Items List */}
@@ -297,82 +344,122 @@ export function CartDrawer({ isOpen, onClose, branch, products }: CartDrawerProp
 
               <div className="divide-y divide-border/60 rounded-2xl border border-border bg-brand-surface/30 overflow-hidden">
                 {cartItems.map(
-                  ({ product, quantity, portion, unitPrice, lineTotal, isValid }) => (
-                    <div
-                      key={portion ? `${product.id}:${portion}` : product.id}
-                      className="flex items-center gap-3 p-3 sm:p-4 transition-colors hover:bg-brand-surface/60"
-                    >
-                      <div className="size-16 sm:size-20 shrink-0 overflow-hidden rounded-xl border border-border/80 bg-brand-surface">
-                        <ProductImage src={product.imageUrl} alt={product.name} />
-                      </div>
+                  ({ line, product, quantity, portion, unitPrice, lineTotal, isValid, issue }) => {
+                    const displayName = product?.name ?? "Producto no disponible";
+                    const isWeight =
+                      product !== null &&
+                      product.saleUnit === "WEIGHT" &&
+                      !product.isCombo;
+                    const subtitleUnit = portion
+                      ? `Granel · ${portion}`
+                      : product
+                        ? product.isCombo
+                          ? "Combo"
+                          : describeSaleUnit(product.saleUnit)
+                        : "Producto";
+                    const issueLabel =
+                      issue === "out_of_stock"
+                        ? "Sin stock"
+                        : issue === "unavailable"
+                          ? "No disponible en esta sucursal"
+                          : "Cantidad no disponible";
+                    const trailingStatusLabel =
+                      issue === "out_of_stock"
+                        ? "Sin stock"
+                        : issue === "unavailable"
+                          ? "No disponible"
+                          : "Revisar peso";
 
-                      <div className="flex flex-1 flex-col justify-between min-w-0 py-0.5">
-                        <div className="flex items-start justify-between gap-1">
-                          <div className="min-w-0">
-                            <h4 className="font-headline text-xs sm:text-sm font-bold text-foreground truncate">
-                              {product.name}
-                            </h4>
-                            <span className="mt-0.5 inline-block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                              {portion
-                                ? `Granel · ${portion}`
-                                : describeSaleUnit(product.saleUnit)}{" "}
-                              ·{" "}
-                              {isValid
-                                ? formatPrice(unitPrice)
-                                : "Cantidad no disponible"}
-                            </span>
-                            {isValid && product.saleUnit === "WEIGHT" && portion && (
-                              <span className="block text-xs text-muted-foreground">
-                                {quantity} × {formatWeight(portionGrams(portion))} ·{" "}
-                                {formatWeight(portionGrams(portion) * quantity)} en total
+                    return (
+                      <div
+                        key={portion ? `${line.productId}:${portion}` : line.productId}
+                        className="flex items-center gap-3 p-3 sm:p-4 transition-colors hover:bg-brand-surface/60"
+                      >
+                        <div
+                          className={cn(
+                            "size-16 sm:size-20 shrink-0 overflow-hidden rounded-xl border border-border/80 bg-brand-surface",
+                            !isValid && "opacity-60"
+                          )}
+                        >
+                          <ProductImage src={product?.imageUrl ?? null} alt={displayName} />
+                        </div>
+
+                        <div className="flex flex-1 flex-col justify-between min-w-0 py-0.5">
+                          <div className="flex items-start justify-between gap-1">
+                            <div className="min-w-0">
+                              <h4 className="font-headline text-xs sm:text-sm font-bold text-foreground truncate">
+                                {displayName}
+                              </h4>
+                              <span className="mt-0.5 inline-block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                {subtitleUnit} ·{" "}
+                                {isValid ? formatPrice(unitPrice) : issueLabel}
                               </span>
-                            )}
-                          </div>
+                              {isValid && isWeight && portion && (
+                                <span className="block text-xs text-muted-foreground">
+                                  {quantity} × {formatWeight(portionGrams(portion))} ·{" "}
+                                  {formatWeight(portionGrams(portion) * quantity)} en total
+                                </span>
+                              )}
+                            </div>
 
-                          <button
-                            type="button"
-                            onClick={() => removeProduct(product.id, portion)}
-                            aria-label={`Eliminar ${product.name}`}
-                            className="flex min-h-[44px] min-w-[44px] items-center justify-center -mr-2 text-muted-foreground hover:text-destructive transition-colors active:scale-90"
-                          >
-                            <Trash2 className="size-4" />
-                          </button>
-                        </div>
-
-                        <div className="mt-2.5 flex items-center justify-between">
-                          {/* Stepper (min 44px touch area) */}
-                          <div className="inline-flex items-center rounded-full border border-border bg-card shadow-2xs">
                             <button
                               type="button"
-                              onClick={() => decrementProduct(product.id, portion)}
-                              aria-label={`Disminuir cantidad de ${product.name}`}
-                              className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground active:scale-95 transition-all"
+                              onClick={() => removeProduct(line.productId, portion)}
+                              aria-label={`Eliminar ${displayName}`}
+                              className="flex min-h-[44px] min-w-[44px] items-center justify-center -mr-2 text-muted-foreground hover:text-destructive transition-colors active:scale-90"
                             >
-                              <span className="text-base font-bold leading-none">−</span>
+                              <Trash2 className="size-4" />
                             </button>
-                            <span className="min-w-6 px-1 text-center text-xs font-bold tabular-nums text-foreground select-none">
-                              {quantity}
+                          </div>
+
+                          <div className="mt-2.5 flex items-center justify-between">
+                            {/* Stepper (min 44px touch area) */}
+                            <div className="inline-flex items-center rounded-full border border-border bg-card shadow-2xs">
+                              <button
+                                type="button"
+                                onClick={() => decrementProduct(line.productId, portion)}
+                                aria-label={`Disminuir cantidad de ${displayName}`}
+                                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground active:scale-95 transition-all"
+                              >
+                                <span className="text-base font-bold leading-none">−</span>
+                              </button>
+                              <span className="min-w-6 px-1 text-center text-xs font-bold tabular-nums text-foreground select-none">
+                                {quantity}
+                              </span>
+                              <button
+                                type="button"
+                                disabled={!isValid}
+                                onClick={() => {
+                                  if (branch?.slug && product && isValid)
+                                    addProduct(
+                                      branch.slug,
+                                      product.id,
+                                      1,
+                                      portion,
+                                      product.name,
+                                      product
+                                    );
+                                }}
+                                aria-label={`Aumentar cantidad de ${displayName}`}
+                                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                              >
+                                <span className="text-base font-bold leading-none">+</span>
+                              </button>
+                            </div>
+
+                            <span
+                              className={cn(
+                                "font-headline text-sm font-bold tracking-tight",
+                                isValid ? "text-primary" : "text-destructive"
+                              )}
+                            >
+                              {isValid ? formatPrice(lineTotal) : trailingStatusLabel}
                             </span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (branch?.slug)
-                                  addProduct(branch.slug, product.id, 1, portion, product.name);
-                              }}
-                              aria-label={`Aumentar cantidad de ${product.name}`}
-                              className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground active:scale-95 transition-all"
-                            >
-                              <span className="text-base font-bold leading-none">+</span>
-                            </button>
                           </div>
-
-                          <span className="font-headline text-sm font-bold text-primary tracking-tight">
-                            {isValid ? formatPrice(lineTotal) : "Revisar peso"}
-                          </span>
                         </div>
                       </div>
-                    </div>
-                  )
+                    );
+                  }
                 )}
               </div>
             </div>

@@ -1,4 +1,5 @@
 import type { WeightPortion } from "@/features/catalog/lib/portion-pricing";
+import type { CatalogProduct } from "@/features/catalog/types";
 
 export type { WeightPortion };
 
@@ -6,6 +7,7 @@ export interface CartLine {
   productId: string;
   quantity: number;
   portion?: WeightPortion;
+  product?: CatalogProduct;
 }
 
 export interface CartState {
@@ -21,6 +23,7 @@ export type CartAction =
       productId: string;
       quantity?: number;
       portion?: WeightPortion;
+      product?: CatalogProduct;
     }
   | { type: "decrement"; productId: string; portion?: WeightPortion }
   | { type: "setQuantity"; productId: string; quantity: number; portion?: WeightPortion }
@@ -52,12 +55,21 @@ export function cartReducer(state: CartState, action: CartAction): CartState {
       const lines = existing
         ? base.lines.map((line) =>
             isMatchingLine(line, action.productId, action.portion)
-              ? { ...line, quantity: line.quantity + addQty }
+              ? {
+                  ...line,
+                  quantity: line.quantity + addQty,
+                  ...(action.product ? { product: action.product } : {}),
+                }
               : line
           )
         : [
             ...base.lines,
-            { productId: action.productId, quantity: addQty, portion: action.portion },
+            {
+              productId: action.productId,
+              quantity: addQty,
+              portion: action.portion,
+              ...(action.product ? { product: action.product } : {}),
+            },
           ];
       return { branchSlug: base.branchSlug, lines };
     }

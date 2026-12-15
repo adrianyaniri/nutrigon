@@ -48,5 +48,36 @@ describe("cartReducer", () => {
     state = cartReducer(state, { type: "setQuantity", productId: "a", quantity: 0 });
     expect(state.lines).toEqual([]);
   });
+
+  it("stores and refreshes optional product snapshot on add", () => {
+    const firstSnapshot = {
+      id: "a",
+      categoryId: "cat-1",
+      name: "Almendras",
+      description: null,
+      saleUnit: "UNIT" as const,
+      imageUrl: null,
+      price: 1000,
+      promotionalPrice: null,
+    };
+    const updatedSnapshot = { ...firstSnapshot, price: 1200 };
+
+    let state = cartReducer(initialCartState, {
+      type: "add",
+      branchSlug: "centro",
+      productId: "a",
+      product: firstSnapshot,
+    });
+    expect(state.lines[0]?.product).toEqual(firstSnapshot);
+
+    state = cartReducer(state, {
+      type: "add",
+      branchSlug: "centro",
+      productId: "a",
+      product: updatedSnapshot,
+    });
+    expect(state.lines[0]?.quantity).toBe(2);
+    expect(state.lines[0]?.product).toEqual(updatedSnapshot);
+  });
 });
 

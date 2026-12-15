@@ -313,4 +313,46 @@ describe("CatalogPage & Route-based Branching", () => {
     expect(screen.getByRole("button", { name: /Copiar enlace/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Imprimir cartel/i })).toBeInTheDocument();
   });
+
+  it("keeps all 3 products visible and valid in cart across different category and search filters", async () => {
+    renderPage("/catalogo/centro");
+    await screen.findByText("Galletas de arroz");
+
+    // 1. Add a UNIT product from the root view
+    fireEvent.click(
+      screen.getByRole("button", { name: "Agregar Galletas de Arroz al pedido" })
+    );
+
+    // 2. Switch to "Suplementos" category and add a product from that category
+    const nav = screen.getAllByRole("navigation", { name: "Categorías" })[0]!;
+    fireEvent.click(within(nav).getByRole("button", { name: "Suplementos 2" }));
+    await screen.findByText("Colágeno hidrolizado");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Agregar Colágeno Hidrolizado al pedido" })
+    );
+
+    // 3. Clear category and search for "quinoa" (WEIGHT product), add via modal
+    fireEvent.click(within(nav).getByRole("button", { name: "Todos 14" }));
+    fireEvent.change(screen.getByRole("searchbox", { name: "Buscar productos" }), {
+      target: { value: "quinoa" },
+    });
+    await screen.findByText("Quinoa real");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Elegir gramos de Quinoa Real" })
+    );
+    const productDialog = await screen.findByRole("dialog", { name: "Quinoa Real" });
+    fireEvent.click(within(productDialog).getByRole("button", { name: /Agregar al Pedido/i }));
+
+    // Open cart while still filtered to "quinoa" (only 1 of the 3 products is in the filtered page)
+    fireEvent.click(screen.getByRole("button", { name: "Mi pedido, 3 productos" }));
+    const cartDialog = await screen.findByRole("dialog", { name: /tu pedido/i });
+
+    expect(within(cartDialog).getByText("Galletas de Arroz")).toBeInTheDocument();
+    expect(within(cartDialog).getByText("Colágeno Hidrolizado")).toBeInTheDocument();
+    expect(within(cartDialog).getByText("Quinoa Real")).toBeInTheDocument();
+    expect(within(cartDialog).queryByRole("alert")).not.toBeInTheDocument();
+    expect(
+      within(cartDialog).getByRole("button", { name: /Enviar Pedido por WhatsApp/i })
+    ).toBeEnabled();
+  });
 });

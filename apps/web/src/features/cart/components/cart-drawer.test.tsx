@@ -289,4 +289,220 @@ describe("CartDrawer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Confirmar vaciar carrito" }));
     expect(screen.getByText("Tu pedido está vacío")).toBeInTheDocument();
   });
+
+  it("renders all 3 cart items without false alert when active catalog page only contains 1", () => {
+    const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
+    const unitProduct: CatalogProduct = {
+      id: "p-galletas",
+      categoryId: "c-snacks",
+      name: "Galletas de Arroz",
+      description: null,
+      saleUnit: "UNIT",
+      imageUrl: null,
+      price: 1200,
+      promotionalPrice: null,
+    };
+    const [firstProduct, secondProduct] = mockProducts;
+    if (!firstProduct || !secondProduct) throw new Error("Expected mock products");
+    const almendras: CatalogProduct = firstProduct;
+    const nueces: CatalogProduct = secondProduct;
+
+    function Trigger() {
+      const { addProduct } = useCart();
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              addProduct("centro", almendras.id, 1, "250g", almendras.name, almendras);
+              addProduct("centro", nueces.id, 1, "500g", nueces.name, nueces);
+              addProduct("centro", unitProduct.id, 1, undefined, unitProduct.name, unitProduct);
+            }}
+          >
+            Add 3 items
+          </button>
+          <CartDrawer
+            isOpen
+            onClose={vi.fn()}
+            branch={mockBranch}
+            products={[unitProduct]}
+            authoritativeProducts={[almendras, nueces, unitProduct]}
+            isAuthoritativeLoaded
+          />
+        </>
+      );
+    }
+
+    render(
+      <CartProvider>
+        <Trigger />
+      </CartProvider>
+    );
+
+    fireEvent.click(screen.getByText("Add 3 items"));
+
+    expect(screen.getByText("Almendras Nonpareil")).toBeInTheDocument();
+    expect(screen.getByText("Nueces Mariposa")).toBeInTheDocument();
+    expect(screen.getByText("Galletas de Arroz")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    const submitBtn = screen.getByRole("button", { name: /Enviar Pedido por WhatsApp/i });
+    expect(submitBtn).toBeEnabled();
+    fireEvent.click(submitBtn);
+
+    expect(openSpy).toHaveBeenCalledTimes(1);
+    const message = decodeURIComponent(String(openSpy.mock.calls[0]![0]));
+    expect(message).toContain("Almendras Nonpareil");
+    expect(message).toContain("Nueces Mariposa");
+    expect(message).toContain("Galletas de Arroz");
+    openSpy.mockRestore();
+  });
+
+  it("flags out-of-stock products, disables increment/checkout, and clears alert on removal", () => {
+    const unitProduct: CatalogProduct = {
+      id: "p-galletas",
+      categoryId: "c-snacks",
+      name: "Galletas de Arroz",
+      description: null,
+      saleUnit: "UNIT",
+      imageUrl: null,
+      price: 1200,
+      promotionalPrice: null,
+    };
+    const almond: CatalogProduct = almondProduct;
+    const outOfStockProduct: CatalogProduct = {
+      ...almond,
+      isOutOfStock: true,
+    };
+
+    function Trigger() {
+      const { addProduct } = useCart();
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              addProduct("centro", almond.id, 1, "250g", almond.name, almond);
+              addProduct("centro", unitProduct.id, 1, undefined, unitProduct.name, unitProduct);
+            }}
+          >
+            Add items
+          </button>
+          <CartDrawer
+            isOpen
+            onClose={vi.fn()}
+            branch={mockBranch}
+            products={[unitProduct]}
+            authoritativeProducts={[outOfStockProduct, unitProduct]}
+            isAuthoritativeLoaded
+          />
+        </>
+      );
+    }
+
+    render(
+      <CartProvider>
+        <Trigger />
+      </CartProvider>
+    );
+
+    fireEvent.click(screen.getByText("Add items"));
+    expect(screen.getByRole("alert")).toHaveTextContent(/sin stock/i);
+    expect(
+      screen.getByRole("button", { name: "Aumentar cantidad de Almendras Nonpareil" })
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: /Enviar Pedido por WhatsApp/i })
+    ).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Eliminar Almendras Nonpareil" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Enviar Pedido por WhatsApp/i })
+    ).toBeEnabled();
+  });
+
+  it("renders unavailable/orphaned lines with delete action and clears alert when removed", () => {
+    function Trigger() {
+      const { addProduct } = useCart();
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              addProduct("centro", "p-deleted", 1);
+            }}
+          >
+            Add orphan
+          </button>
+          <CartDrawer
+            isOpen
+            onClose={vi.fn()}
+            branch={mockBranch}
+            products={mockProducts}
+            authoritativeProducts={[]}
+            isAuthoritativeLoaded
+          />
+        </>
+      );
+    }
+
+    render(
+      <CartProvider>
+        <Trigger />
+      </CartProvider>
+    );
+
+    fireEvent.click(screen.getByText("Add orphan"));
+    expect(screen.getByText("Producto no disponible")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(/Revisá las cantidades/);
+
+    fireEvent.click(screen.getByRole("button", { name: "Eliminar Producto no disponible" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByText("Tu pedido está vacío")).toBeInTheDocument();
+  });
+
+  it("treats combo products with WEIGHT saleUnit and no portion as valid", () => {
+    const weightCombo: CatalogProduct = {
+      ...almondProduct,
+      id: "p-combo",
+      name: "Combo Desayuno",
+      saleUnit: "WEIGHT",
+      isCombo: true,
+    };
+
+    function Trigger() {
+      const { addProduct } = useCart();
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() =>
+              addProduct("centro", weightCombo.id, 1, undefined, weightCombo.name, weightCombo)
+            }
+          >
+            Add combo
+          </button>
+          <CartDrawer
+            isOpen
+            onClose={vi.fn()}
+            branch={mockBranch}
+            products={[weightCombo]}
+          />
+        </>
+      );
+    }
+
+    render(
+      <CartProvider>
+        <Trigger />
+      </CartProvider>
+    );
+
+    fireEvent.click(screen.getByText("Add combo"));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Enviar Pedido por WhatsApp/i })
+    ).toBeEnabled();
+  });
 });

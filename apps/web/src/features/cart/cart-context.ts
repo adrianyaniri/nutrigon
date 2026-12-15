@@ -1,4 +1,5 @@
 import { createContext } from "react";
+import type { CatalogProduct } from "@/features/catalog/types";
 import type { CartAction, CartState, WeightPortion } from "./cart-reducer";
 
 export interface CartContextValue {
@@ -9,7 +10,8 @@ export interface CartContextValue {
     productId: string,
     quantity?: number,
     portion?: WeightPortion,
-    productName?: string
+    productName?: string,
+    product?: CatalogProduct
   ) => void;
   decrementProduct: (productId: string, portion?: WeightPortion) => void;
   setProductQuantity: (productId: string, quantity: number, portion?: WeightPortion) => void;

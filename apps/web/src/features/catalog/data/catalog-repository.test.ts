@@ -113,4 +113,37 @@ describe("createHttpCatalogRepository", () => {
       "/api/v1/branches/vergara/catalog?page=1&limit=24&isOnSale=true"
     );
   });
+
+  it("fetches specific branch catalog items by deduplicated IDs and short-circuits empty lists", async () => {
+    const fetchFn = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ items: page.items }),
+    });
+    const repository = createHttpCatalogRepository(
+      "http://localhost:3000",
+      fetchFn as typeof fetch
+    );
+
+    await expect(repository.getBranchCatalogItems("vergara", [])).resolves.toEqual([]);
+    expect(fetchFn).not.toHaveBeenCalled();
+
+    const items = await repository.getBranchCatalogItems("vergara", [
+      "prod-1",
+      "prod-1",
+      "prod-2",
+    ]);
+
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    expect(fetchFn).toHaveBeenCalledWith(
+      "http://localhost:3000/api/v1/branches/vergara/catalog/items?ids=prod-1%2Cprod-2"
+    );
+    expect(items).toEqual([expect.objectContaining({ id: "prod-1", price: 12000 })]);
+
+    const mockItems = await mockCatalogRepository.getBranchCatalogItems("centro", [
+      "p-almendras",
+      "p-almendras",
+      "missing-id",
+    ]);
+    expect(mockItems.map((item) => item.id)).toEqual(["p-almendras"]);
+  });
 });

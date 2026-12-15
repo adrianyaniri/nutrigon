@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { catalogRepository } from "../data/catalog-repository";
 import { OFFERS_CATEGORY_SLUG } from "../lib/filter-products";
@@ -16,6 +17,8 @@ export const catalogKeys = {
       filters?.categorySlug ?? null,
       filters?.sort ?? "popular",
     ] as const,
+  branchItems: (slug: string, ids: readonly string[]) =>
+    ["catalog", "branch-items", slug, ...ids] as const,
 };
 
 function getCatalogRequest(filters: CatalogFilters, page: number) {
@@ -53,6 +56,25 @@ export function useBranchCatalogPages(
     enabled: branchSlug !== null,
     getNextPageParam: (lastPage) =>
       lastPage.page < lastPage.totalPages ? lastPage.page + 1 : undefined,
+    staleTime: 15_000,
+    refetchOnWindowFocus: true,
+  });
+}
+
+export function useBranchCatalogItems(
+  branchSlug: string | null,
+  productIds: readonly string[]
+) {
+  const normalizedIds = useMemo(
+    () => Array.from(new Set(productIds)).sort(),
+    [productIds]
+  );
+
+  return useQuery({
+    queryKey: catalogKeys.branchItems(branchSlug ?? "", normalizedIds),
+    queryFn: () =>
+      catalogRepository.getBranchCatalogItems(branchSlug as string, normalizedIds),
+    enabled: branchSlug !== null && normalizedIds.length > 0,
     staleTime: 15_000,
     refetchOnWindowFocus: true,
   });

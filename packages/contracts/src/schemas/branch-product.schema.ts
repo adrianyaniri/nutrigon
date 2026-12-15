@@ -252,3 +252,39 @@ export const branchPublicOffersResponseSchema = z
   .strict();
 
 export type BranchPublicOffersResponse = z.infer<typeof branchPublicOffersResponseSchema>;
+
+export const branchCatalogItemsQuerySchema = z
+  .object({
+    ids: z.preprocess((val) => {
+      if (typeof val === "string") {
+        return val
+          .split(",")
+          .map((id) => id.trim())
+          .filter(Boolean);
+      }
+      if (Array.isArray(val)) {
+        return val.flatMap((entry) =>
+          typeof entry === "string"
+            ? entry
+                .split(",")
+                .map((id) => id.trim())
+                .filter(Boolean)
+            : [entry]
+        );
+      }
+      return val;
+    }, z.array(z.string().uuid()).min(1).max(100)),
+  })
+  .strict();
+
+export type BranchCatalogItemsQueryDto = z.infer<typeof branchCatalogItemsQuerySchema>;
+
+export const branchPublicCatalogItemsResponseSchema = z
+  .object({
+    items: z.array(branchCatalogItemSchema),
+  })
+  .strict();
+
+export type BranchPublicCatalogItemsResponse = z.infer<
+  typeof branchPublicCatalogItemsResponseSchema
+>;

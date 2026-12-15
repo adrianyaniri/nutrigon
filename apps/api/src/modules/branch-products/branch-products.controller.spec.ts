@@ -23,6 +23,7 @@ describe('BranchProductsController (TDD)', () => {
       upsert: vi.fn(),
       updateOffer: vi.fn(),
       getPublicCatalog: vi.fn(),
+      getPublicCatalogItems: vi.fn(),
       getPublicOffers: vi.fn(),
     };
     controller = new BranchProductsController(
@@ -69,6 +70,23 @@ describe('BranchProductsController (TDD)', () => {
 
       expect(mockService.getPublicCatalog).toHaveBeenCalledWith('sucursal-centro', query);
       expect(result).toEqual(catalogPage);
+    });
+  });
+
+  describe('getPublicCatalogItems', () => {
+    it('delegates to service.getPublicCatalogItems with slug and ids', async () => {
+      const response = { items: [] };
+      mockService.getPublicCatalogItems!.mockResolvedValue(response);
+
+      const result = await controller.getPublicCatalogItems('sucursal-centro', {
+        ids: [PRODUCT_ID],
+      });
+
+      expect(mockService.getPublicCatalogItems).toHaveBeenCalledWith(
+        'sucursal-centro',
+        [PRODUCT_ID],
+      );
+      expect(result).toEqual(response);
     });
   });
 
