@@ -1,4 +1,5 @@
-import { metrics, trace } from '@opentelemetry/api';
+import { monitorEventLoopDelay } from 'node:perf_hooks';
+import { metrics, trace, type Meter } from '@opentelemetry/api';
 import { logs } from '@opentelemetry/api-logs';
 import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-http';
 import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-http';
@@ -44,6 +45,44 @@ export function parseOtlpHeaders(raw?: string): Record<string, string> {
   return headers;
 }
 
+export function registerRuntimeMetrics(meter: Meter): () => void {
+  const eventLoopDelay = monitorEventLoopDelay({ resolution: 20 });
+  eventLoopDelay.enable();
+
+  const rssGauge = meter.createObservableGauge(
+    'nodejs_process_memory_rss_bytes',
+    {
+      description: 'Resident Set Size memory of the API Node.js process in bytes',
+    },
+  );
+  rssGauge.addCallback((observable) => {
+    observable.observe(process.memoryUsage().rss);
+  });
+
+  const heapGauge = meter.createObservableGauge(
+    'nodejs_process_memory_heap_used_bytes',
+    {
+      description: 'V8 heap used memory of the API Node.js process in bytes',
+    },
+  );
+  heapGauge.addCallback((observable) => {
+    observable.observe(process.memoryUsage().heapUsed);
+  });
+
+  const lagGauge = meter.createObservableGauge('nodejs_eventloop_lag_p95_ms', {
+    description: 'Node.js event loop lag p95 in milliseconds',
+  });
+  lagGauge.addCallback((observable) => {
+    const p95Ms = Number((eventLoopDelay.percentile(95) / 1_000_000).toFixed(2));
+    observable.observe(Number.isFinite(p95Ms) && p95Ms >= 0 ? p95Ms : 0);
+    eventLoopDelay.reset();
+  });
+
+  return () => {
+    eventLoopDelay.disable();
+  };
+}
+
 export function initOpenTelemetry(
   config: OpenTelemetryConfig,
 ): OpenTelemetryHandle {
@@ -87,6 +126,9 @@ export function initOpenTelemetry(
     ],
   });
   metrics.setGlobalMeterProvider(meterProvider);
+  const stopRuntimeMetrics = registerRuntimeMetrics(
+    metrics.getMeter(config.serviceName),
+  );
 
   const loggerProvider = new LoggerProvider({
     resource,
@@ -104,6 +146,7 @@ export function initOpenTelemetry(
   return {
     enabled: true,
     shutdown: async () => {
+      stopRuntimeMetrics();
       await Promise.allSettled([
         tracerProvider.shutdown(),
         meterProvider.shutdown(),

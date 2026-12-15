@@ -38,6 +38,7 @@ interface ApiCatalogProductItem {
   priceReferenceGrams?: number;
   id: string;
   categoryId: string;
+  categoryName?: string;
   name: string;
   description: string | null;
   saleUnit: SaleUnit;
@@ -68,6 +69,7 @@ function mapApiProductToCatalogProduct(item: ApiCatalogProductItem): CatalogProd
   return {
     id: item.id,
     categoryId: item.categoryId,
+    ...(item.categoryName ? { categoryName: item.categoryName } : {}),
     name: item.name,
     description: item.description,
     saleUnit: item.saleUnit,
@@ -106,6 +108,7 @@ function createMockPage(
       return false;
     return true;
   });
+  const categoryNames = new Map(catalog.categories.map((c) => [c.id, c.name]));
   const start = (request.page - 1) * request.limit;
   return {
     branch: catalog.branch,
@@ -119,7 +122,10 @@ function createMockPage(
         offersCount: products.filter(isOnSale).length,
       };
     }),
-    products: matchingProducts.slice(start, start + request.limit),
+    products: matchingProducts.slice(start, start + request.limit).map((product) => ({
+      ...product,
+      categoryName: product.categoryName ?? categoryNames.get(product.categoryId),
+    })),
     total: matchingProducts.length,
     page: request.page,
     limit: request.limit,
@@ -138,8 +144,14 @@ export const mockCatalogRepository: CatalogRepository = {
     if (productIds.length === 0) return [];
     const catalog = getMockBranchCatalog(branchSlug);
     if (!catalog) throw new Error(`Branch "${branchSlug}" was not found.`);
+    const categoryNames = new Map(catalog.categories.map((c) => [c.id, c.name]));
     const idSet = new Set(productIds);
-    return catalog.products.filter((product) => idSet.has(product.id));
+    return catalog.products
+      .filter((product) => idSet.has(product.id))
+      .map((product) => ({
+        ...product,
+        categoryName: product.categoryName ?? categoryNames.get(product.categoryId),
+      }));
   },
 };
 

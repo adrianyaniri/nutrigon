@@ -191,6 +191,7 @@ describe("CartDrawer", () => {
     fireEvent.click(screen.getByText("Add Almendras"));
     expect(captureAnalyticsEvent).toHaveBeenLastCalledWith("add_to_cart", {
       product_id: "p-almendras",
+      portion: "1kg",
       quantity: 1,
     });
 
@@ -220,6 +221,8 @@ describe("CartDrawer", () => {
     expect(captureAnalyticsEvent).toHaveBeenLastCalledWith("add_to_cart", {
       product_id: "p-almendras",
       product_name: "Almendras Nonpareil",
+      portion: "1kg",
+      is_on_sale: false,
       quantity: 1,
     });
 
@@ -241,6 +244,8 @@ describe("CartDrawer", () => {
     expect(decodeURIComponent(calledUrl)).toContain("2x Almendras Nonpareil");
     expect(captureAnalyticsEvent).toHaveBeenCalledWith("whatsapp_checkout_clicked", {
       cart_items_count: 2,
+      estimated_total: 2900,
+      fulfillment: "delivery",
     });
 
     openSpy.mockRestore();
@@ -408,6 +413,10 @@ describe("CartDrawer", () => {
 
     fireEvent.click(screen.getByText("Add items"));
     expect(screen.getByRole("alert")).toHaveTextContent(/sin stock/i);
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith("cart_checkout_blocked", {
+      cart_items_count: 2,
+      block_reason: "out_of_stock",
+    });
     expect(
       screen.getByRole("button", { name: "Aumentar cantidad de Almendras Nonpareil" })
     ).toBeDisabled();

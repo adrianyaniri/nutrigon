@@ -129,15 +129,34 @@ export class HttpTelemetryMiddleware implements NestMiddleware {
           span.setAttribute('http.route', route);
           span.setAttribute('http.response.status_code', statusCode);
 
+          const telemetryError = (
+            res.locals as
+              | { telemetryError?: { errorType: string; errorMessage: string } }
+              | undefined
+          )?.telemetryError;
+          const errorSuffix = telemetryError
+            ? ` — ${telemetryError.errorType}: ${telemetryError.errorMessage}`
+            : '';
+          const errorAttrs = telemetryError
+            ? {
+                error_type: telemetryError.errorType,
+                error_message: telemetryError.errorMessage,
+              }
+            : {};
+
           if (statusCode >= 500) {
             this.sinks.errorCounter.add(1, attrs);
             span.setStatus({ code: SpanStatusCode.ERROR });
+            if (telemetryError) {
+              span.setAttribute('error.type', telemetryError.errorType);
+            }
             this.sinks.logger.emit({
               severityNumber: SeverityNumber.ERROR,
               severityText: 'ERROR',
-              body: `${method} ${route} -> ${statusCode}`,
+              body: `${method} ${route} -> ${statusCode}${errorSuffix}`,
               attributes: {
                 ...attrs,
+                ...errorAttrs,
                 duration_ms: Math.round(durationMs),
               },
             });
@@ -145,9 +164,10 @@ export class HttpTelemetryMiddleware implements NestMiddleware {
             this.sinks.logger.emit({
               severityNumber: SeverityNumber.WARN,
               severityText: 'WARN',
-              body: `${method} ${route} -> ${statusCode}`,
+              body: `${method} ${route} -> ${statusCode}${errorSuffix}`,
               attributes: {
                 ...attrs,
+                ...errorAttrs,
                 duration_ms: Math.round(durationMs),
               },
             });

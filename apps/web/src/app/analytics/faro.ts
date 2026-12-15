@@ -17,15 +17,23 @@ type AnalyticsEvent =
   | "add_to_cart"
   | "checkout_started"
   | "whatsapp_checkout_clicked"
-  | "catalog_search_completed";
+  | "catalog_search_completed"
+  | "cart_checkout_blocked";
 
 type EventProperties = {
   product_id?: string;
   product_name?: string;
   product_category?: string;
+  category_name?: string;
+  portion?: string;
   quantity?: number;
   cart_items_count?: number;
   results_count?: number;
+  is_on_sale?: boolean;
+  is_out_of_stock?: boolean;
+  estimated_total?: number;
+  fulfillment?: "pickup" | "delivery";
+  block_reason?: "out_of_stock" | "unavailable" | "invalid_portion" | "mixed";
 };
 
 const ALLOWED_EVENTS = new Set([
@@ -37,6 +45,7 @@ const ALLOWED_EVENTS = new Set([
   "checkout_started",
   "whatsapp_checkout_clicked",
   "catalog_search_completed",
+  "cart_checkout_blocked",
 ]);
 
 let faroInstance: Faro | null = null;
@@ -144,6 +153,55 @@ function sanitizeEventAttributes(
   if (typeof attrs.product_category === "string") {
     sanitized.product_category = attrs.product_category;
   }
+  if (
+    (eventName === "product_viewed" || eventName === "add_to_cart") &&
+    typeof attrs.category_name === "string"
+  ) {
+    sanitized.category_name = attrs.category_name;
+  }
+  if (eventName === "add_to_cart" && typeof attrs.portion === "string") {
+    sanitized.portion = attrs.portion;
+  }
+  if (
+    (eventName === "product_viewed" || eventName === "add_to_cart") &&
+    (typeof attrs.is_on_sale === "boolean" ||
+      attrs.is_on_sale === "true" ||
+      attrs.is_on_sale === "false")
+  ) {
+    sanitized.is_on_sale = String(attrs.is_on_sale);
+  }
+  if (
+    eventName === "product_viewed" &&
+    (typeof attrs.is_out_of_stock === "boolean" ||
+      attrs.is_out_of_stock === "true" ||
+      attrs.is_out_of_stock === "false")
+  ) {
+    sanitized.is_out_of_stock = String(attrs.is_out_of_stock);
+  }
+  if (
+    eventName === "whatsapp_checkout_clicked" &&
+    (typeof attrs.estimated_total === "number" ||
+      (typeof attrs.estimated_total === "string" &&
+        attrs.estimated_total.trim() !== "" &&
+        Number.isFinite(Number(attrs.estimated_total))))
+  ) {
+    sanitized.estimated_total = String(attrs.estimated_total);
+  }
+  if (
+    eventName === "whatsapp_checkout_clicked" &&
+    (attrs.fulfillment === "pickup" || attrs.fulfillment === "delivery")
+  ) {
+    sanitized.fulfillment = attrs.fulfillment;
+  }
+  if (
+    eventName === "cart_checkout_blocked" &&
+    (attrs.block_reason === "out_of_stock" ||
+      attrs.block_reason === "unavailable" ||
+      attrs.block_reason === "invalid_portion" ||
+      attrs.block_reason === "mixed")
+  ) {
+    sanitized.block_reason = attrs.block_reason;
+  }
   if (typeof attrs.quantity === "string" || typeof attrs.quantity === "number") {
     sanitized.quantity = String(attrs.quantity);
   }
@@ -214,6 +272,12 @@ function serializeEventProperties(properties: EventProperties): EventAttributes 
   if (properties.product_category !== undefined) {
     attributes.product_category = properties.product_category;
   }
+  if (properties.category_name !== undefined) {
+    attributes.category_name = properties.category_name;
+  }
+  if (properties.portion !== undefined) {
+    attributes.portion = properties.portion;
+  }
   if (properties.quantity !== undefined) {
     attributes.quantity = String(properties.quantity);
   }
@@ -222,6 +286,21 @@ function serializeEventProperties(properties: EventProperties): EventAttributes 
   }
   if (properties.results_count !== undefined) {
     attributes.results_count = String(properties.results_count);
+  }
+  if (properties.is_on_sale !== undefined) {
+    attributes.is_on_sale = String(properties.is_on_sale);
+  }
+  if (properties.is_out_of_stock !== undefined) {
+    attributes.is_out_of_stock = String(properties.is_out_of_stock);
+  }
+  if (properties.estimated_total !== undefined) {
+    attributes.estimated_total = String(properties.estimated_total);
+  }
+  if (properties.fulfillment !== undefined) {
+    attributes.fulfillment = properties.fulfillment;
+  }
+  if (properties.block_reason !== undefined) {
+    attributes.block_reason = properties.block_reason;
   }
   return attributes;
 }
@@ -331,9 +410,16 @@ function sendStorefrontEventToApi(payload: {
   event: "page_view" | AnalyticsEvent;
   path?: string;
   productName?: string;
+  categoryName?: string;
+  portion?: string;
   quantity?: number;
   cartItemsCount?: number;
   resultsCount?: number;
+  isOnSale?: boolean;
+  isOutOfStock?: boolean;
+  estimatedTotal?: number;
+  fulfillment?: "pickup" | "delivery";
+  blockReason?: "out_of_stock" | "unavailable" | "invalid_portion" | "mixed";
 }): void {
   if (import.meta.env.MODE === "test") return;
   const apiUrl = envConfig.env.VITE_API_URL?.replace(/\/+$/, "");
@@ -359,6 +445,8 @@ function sendStorefrontEventToApi(payload: {
         ...(branchSlug ? { branchSlug } : {}),
         path,
         ...(payload.productName ? { productName: payload.productName } : {}),
+        ...(payload.categoryName ? { categoryName: payload.categoryName } : {}),
+        ...(payload.portion ? { portion: payload.portion } : {}),
         ...(payload.quantity !== undefined ? { quantity: payload.quantity } : {}),
         ...(payload.cartItemsCount !== undefined
           ? { cartItemsCount: payload.cartItemsCount }
@@ -366,6 +454,15 @@ function sendStorefrontEventToApi(payload: {
         ...(payload.resultsCount !== undefined
           ? { resultsCount: payload.resultsCount }
           : {}),
+        ...(payload.isOnSale !== undefined ? { isOnSale: payload.isOnSale } : {}),
+        ...(payload.isOutOfStock !== undefined
+          ? { isOutOfStock: payload.isOutOfStock }
+          : {}),
+        ...(payload.estimatedTotal !== undefined
+          ? { estimatedTotal: payload.estimatedTotal }
+          : {}),
+        ...(payload.fulfillment ? { fulfillment: payload.fulfillment } : {}),
+        ...(payload.blockReason ? { blockReason: payload.blockReason } : {}),
       }),
     });
   } catch {
@@ -408,9 +505,16 @@ export function captureAnalyticsEvent(
   sendStorefrontEventToApi({
     event,
     productName: properties.product_name,
+    categoryName: properties.category_name,
+    portion: properties.portion,
     quantity: properties.quantity,
     cartItemsCount: properties.cart_items_count,
     resultsCount: properties.results_count,
+    isOnSale: properties.is_on_sale,
+    isOutOfStock: properties.is_out_of_stock,
+    estimatedTotal: properties.estimated_total,
+    fulfillment: properties.fulfillment,
+    blockReason: properties.block_reason,
   });
 
   if (

@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest';
-import { initOpenTelemetry, parseOtlpHeaders } from './otel.js';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  initOpenTelemetry,
+  parseOtlpHeaders,
+  registerRuntimeMetrics,
+} from './otel.js';
 
 describe('parseOtlpHeaders', () => {
   it('returns an empty object when headers are omitted or blank', () => {
@@ -30,5 +34,31 @@ describe('initOpenTelemetry', () => {
 
     expect(handle.enabled).toBe(false);
     await expect(handle.shutdown()).resolves.toBeUndefined();
+  });
+
+  it('registers Node.js memory and event loop lag observable gauges and cleans up safely', () => {
+    const callbacks: Array<() => void> = [];
+    const createdNames: string[] = [];
+    const meter = {
+      createObservableGauge: vi.fn((name: string) => {
+        createdNames.push(name);
+        return {
+          addCallback: vi.fn((cb: (obs: { observe: (v: number) => void }) => void) => {
+            callbacks.push(() => cb({ observe: vi.fn() }));
+          }),
+        };
+      }),
+    };
+
+    const cleanup = registerRuntimeMetrics(meter as never);
+    expect(createdNames).toEqual([
+      'nodejs_process_memory_rss_bytes',
+      'nodejs_process_memory_heap_used_bytes',
+      'nodejs_eventloop_lag_p95_ms',
+    ]);
+    for (const invoke of callbacks) {
+      expect(() => invoke()).not.toThrow();
+    }
+    expect(() => cleanup()).not.toThrow();
   });
 });

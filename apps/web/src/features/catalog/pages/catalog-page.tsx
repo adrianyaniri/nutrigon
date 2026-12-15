@@ -28,6 +28,7 @@ import {
   buildCategoryOptions,
   filterAndSortProducts,
   getEffectivePrice,
+  isOnSale,
 } from "../lib/filter-products";
 import {
   getEffectivePortionPrice,
@@ -169,10 +170,17 @@ export function CatalogPage() {
 
   function handleSelectProduct(product: CatalogProduct) {
     setSelectedProduct(product);
+    const categoryName = product.isCombo
+      ? "Combo"
+      : (product.categoryName ??
+        catalog?.categories.find((c) => c.id === product.categoryId)?.name);
     captureAnalyticsEvent("product_viewed", {
       product_id: product.id,
       product_name: product.name,
       ...(product.categoryId ? { product_category: product.categoryId } : {}),
+      ...(categoryName ? { category_name: categoryName } : {}),
+      is_on_sale: isOnSale(product),
+      is_out_of_stock: Boolean(product.isOutOfStock),
     });
   }
 

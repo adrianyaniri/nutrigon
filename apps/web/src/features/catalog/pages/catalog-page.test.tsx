@@ -113,6 +113,9 @@ describe("CatalogPage & Route-based Branching", () => {
     expect(captureAnalyticsEvent).toHaveBeenCalledWith("add_to_cart", {
       product_id: expect.any(String),
       product_name: "Galletas de Arroz",
+      category_name: expect.any(String),
+      portion: "unit",
+      is_on_sale: expect.any(Boolean),
       quantity: 1,
     });
   });
@@ -144,6 +147,9 @@ describe("CatalogPage & Route-based Branching", () => {
     expect(captureAnalyticsEvent).toHaveBeenCalledWith("add_to_cart", {
       product_id: "p-almendras",
       product_name: "Almendras Nonpareil",
+      category_name: "Frutos Secos",
+      portion: "250g",
+      is_on_sale: expect.any(Boolean),
       quantity: 1,
     });
   });
@@ -182,6 +188,9 @@ describe("CatalogPage & Route-based Branching", () => {
       product_id: expect.any(String),
       product_name: "Almendras Nonpareil",
       product_category: expect.any(String),
+      category_name: "Frutos Secos",
+      is_on_sale: expect.any(Boolean),
+      is_out_of_stock: false,
     });
   });
 

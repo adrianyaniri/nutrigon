@@ -163,4 +163,58 @@ describe('HttpTelemetryMiddleware', () => {
     expect(addBranchVisits).toHaveBeenCalledTimes(1);
     expect(addBranchVisits).toHaveBeenCalledWith(1, { branch_slug: 'gibraltar' });
   });
+
+  it('attaches error_type and error_message from res.locals.telemetryError onto 5xx logs and spans', () => {
+    const emitLog = vi.fn();
+    const setAttribute = vi.fn();
+    const middleware = new HttpTelemetryMiddleware(
+      {
+        requestCounter: { add: vi.fn() },
+        durationHistogram: { record: vi.fn() },
+        errorCounter: { add: vi.fn() },
+        branchVisitCounter: { add: vi.fn() },
+        logger: { emit: emitLog },
+        tracer: {
+          startActiveSpan: (_name, _opts, fn) =>
+            fn({
+              setAttribute,
+              setStatus: vi.fn(),
+              end: vi.fn(),
+            } as never),
+        },
+      } as never,
+    );
+
+    const res = Object.assign(createMockResponse(500), {
+      locals: {
+        telemetryError: {
+          errorType: 'QueryFailedError',
+          errorMessage: 'connection refused',
+        },
+      },
+    });
+
+    middleware.use(
+      {
+        method: 'GET',
+        originalUrl: '/api/v1/branches/centro/catalog',
+        baseUrl: '/api/v1/branches',
+        route: { path: '/:slug/catalog' },
+      } as never,
+      res as never,
+      () => res.emit('finish'),
+    );
+
+    expect(setAttribute).toHaveBeenCalledWith('error.type', 'QueryFailedError');
+    expect(emitLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        severityText: 'ERROR',
+        body: 'GET /api/v1/branches/:slug/catalog -> 500 — QueryFailedError: connection refused',
+        attributes: expect.objectContaining({
+          error_type: 'QueryFailedError',
+          error_message: 'connection refused',
+        }),
+      }),
+    );
+  });
 });

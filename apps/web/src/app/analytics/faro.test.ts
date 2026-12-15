@@ -349,5 +349,43 @@ describe("privacy-first Grafana Faro analytics", () => {
 
     acceptAnalytics();
     expect(faroInstance.unpause).toHaveBeenCalledOnce();
+
+    // New Phase 2 business attributes & cart_checkout_blocked event allowlist
+    const blockedEvent = config.beforeSend({
+      type: "event",
+      payload: {
+        name: "cart_checkout_blocked",
+        attributes: {
+          cart_items_count: "2",
+          block_reason: "out_of_stock",
+          customerName: "Ana",
+        },
+      },
+      meta: { page: { url: "https://www.nutrigon.ar/catalogo/centro" } },
+    });
+    expect(blockedEvent).not.toBeNull();
+    expect(blockedEvent.payload.attributes).toEqual({
+      cart_items_count: "2",
+      block_reason: "out_of_stock",
+    });
+
+    const whatsappEvent = config.beforeSend({
+      type: "event",
+      payload: {
+        name: "whatsapp_checkout_clicked",
+        attributes: {
+          cart_items_count: "3",
+          estimated_total: "12500",
+          fulfillment: "delivery",
+          notes: "Timbre 2B",
+        },
+      },
+      meta: { page: { url: "https://www.nutrigon.ar/catalogo/centro" } },
+    });
+    expect(whatsappEvent.payload.attributes).toEqual({
+      cart_items_count: "3",
+      estimated_total: "12500",
+      fulfillment: "delivery",
+    });
   });
 });

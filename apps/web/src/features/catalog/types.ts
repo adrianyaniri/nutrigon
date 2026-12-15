@@ -44,6 +44,7 @@ export interface CatalogProduct {
   priceReferenceGrams?: number;
   id: string;
   categoryId: string;
+  categoryName?: string;
   name: string;
   description: string | null;
   saleUnit: SaleUnit;

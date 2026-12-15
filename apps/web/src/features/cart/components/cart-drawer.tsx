@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   Bike,
@@ -79,6 +79,7 @@ export function CartDrawer({
   const [customerName, setCustomerName] = useState("");
   const [notes, setNotes] = useState("");
   const [isConfirmingClear, setIsConfirmingClear] = useState(false);
+  const lastBlockedKeyRef = useRef<string | null>(null);
 
   const drawerRef = useDialogFocusTrap<HTMLDivElement>({
     isOpen,
@@ -148,6 +149,35 @@ export function CartDrawer({
     [cartItems]
   );
 
+  const issueTypes = useMemo(() => {
+    const types = new Set<"unavailable" | "out_of_stock" | "invalid_portion">();
+    for (const item of cartItems) {
+      if (item.issue !== null) types.add(item.issue);
+    }
+    return types;
+  }, [cartItems]);
+
+  const blockReason: "out_of_stock" | "unavailable" | "invalid_portion" | "mixed" | null =
+    issueTypes.size === 0
+      ? null
+      : issueTypes.size > 1
+        ? "mixed"
+        : (Array.from(issueTypes)[0] ?? null);
+
+  useEffect(() => {
+    if (!isOpen || !blockReason) {
+      lastBlockedKeyRef.current = null;
+      return;
+    }
+    const key = `${blockReason}:${itemCount}`;
+    if (lastBlockedKeyRef.current === key) return;
+    lastBlockedKeyRef.current = key;
+    captureAnalyticsEvent("cart_checkout_blocked", {
+      cart_items_count: itemCount,
+      block_reason: blockReason,
+    });
+  }, [isOpen, blockReason, itemCount]);
+
   if (!isOpen) return null;
 
   const hasUnavailableOrPortionIssues = cartItems.some(
@@ -186,7 +216,11 @@ export function CartDrawer({
 
     const whatsappUrl = buildWhatsAppOrderUrl(branch?.whatsappNumber, message);
     window.open(whatsappUrl, "_blank", "noopener,noreferrer");
-    captureAnalyticsEvent("whatsapp_checkout_clicked", { cart_items_count: itemCount });
+    captureAnalyticsEvent("whatsapp_checkout_clicked", {
+      cart_items_count: itemCount,
+      estimated_total: totalAmount,
+      fulfillment,
+    });
     clear();
     onClose();
   }
